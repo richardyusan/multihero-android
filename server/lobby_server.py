@@ -23,6 +23,8 @@ MAX_NAME = 16
 MAX_LINE = 64 * 1024
 IDLE_TIMEOUT = 30          # seconds without any message -> disconnect
 MAX_ROOMS = 200
+MAX_CLIENTS = 500          # connections at the same time, more are refused
+MAX_UNSENT = 256 * 1024    # bytes waiting for one slow client -> disconnect
 
 log = logging.getLogger("mh-lobby")
 
@@ -30,6 +32,13 @@ log = logging.getLogger("mh-lobby")
 def clean(s, limit=MAX_NAME):
     s = "".join(ch for ch in s if ch >= " " and ch != "\x7f")
     return s[:limit].strip() or "player"
+
+
+def number(s, default):
+    try:
+        return int(s[:9])
+    except ValueError:
+        return default
 
 
 class Client:
@@ -47,6 +56,10 @@ class Client:
         line = "\t".join(str(f) for f in fields) + "\n"
         try:
             self.writer.write(line.encode("utf-8", "replace"))
+            # a client that does not read would make the server keep everything in memory
+            if self.writer.transport.get_write_buffer_size() > MAX_UNSENT:
+                log.info("client %s is too slow, disconnecting", self.id)
+                self.writer.transport.abort()
         except Exception:
             pass
 
@@ -127,8 +140,7 @@ class Lobby:
             c.send("ERROR", "send HELLO first")
             return
         if cmd == "PING":
-            if arg(2).lstrip("-").isdigit():
-                c.ping = int(arg(2))
+            c.ping = number(arg(2), c.ping)
             c.send("PONG", arg(1), len(self.clients))
         elif cmd == "LIST":
             self.send_rooms(c)
@@ -138,7 +150,7 @@ class Lobby:
             if len(self.rooms) >= MAX_ROOMS:
                 c.send("ERROR", "too many rooms on this server")
                 return
-            mx = int(arg(2, "4")) if arg(2, "4").isdigit() else 4
+            mx = number(arg(2), 4)
             room = Room(self.new_id(), clean(arg(1), 24), c, max(2, min(4, mx)))
             self.rooms[room.id] = room
             c.room, c.ready = room, False
@@ -188,6 +200,10 @@ class Lobby:
 
     # ------------------------------------------------------------- connections
     async def serve_client(self, reader, writer):
+        if len(self.clients) >= MAX_CLIENTS:
+            log.info("server full, connection refused")
+            writer.close()
+            return
         c = Client(self.new_id(), writer)
         self.clients[c.id] = c
         peer = writer.get_extra_info("peername")
@@ -207,6 +223,8 @@ class Lobby:
                 await writer.drain()
         except (ConnectionError, asyncio.IncompleteReadError):
             pass
+        except ValueError:         # line longer than the stream reader accepts
+            log.info("client %s sent a line that is too long", c.id)
         finally:
             self.leave_room(c, notify=False)
             self.clients.pop(c.id, None)

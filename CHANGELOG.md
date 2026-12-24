@@ -5,6 +5,8 @@
   lowest ping by itself afterwards).
 - Workflow **sign release**: signs the release APK on GitHub with the key stored as repository secret.
 - README rewritten for 1.11, new screenshots with the current touch controls (phone and tablet).
+- `server/lobby_server.py` (own server): at most 500 connections, a client that does not read is disconnected instead of
+  filling the memory, and odd numbers or too long lines no longer raise an error.
 
 ## 1.11.3 – 2026-12-24
 - **THROW works for every enemy fighter**: next to a rival they catch him and slam or throw him (11-16 damage). Before, ten

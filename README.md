@@ -250,7 +250,7 @@ MultiHero is a non-commercial fan project and is not affiliated with any of thos
 
 To support this porting project, you can donate:
 
-| Koin | Jaringan | Alamat |
+| Coin | Network | Address |
 |---|---|---|
 | BTC | Bitcoin | `1455F5BFc41XKc1Tjg8himciuiZXtHdrsz` |
 | ETH | Ethereum (ERC-20) | `0x411bd0C7a9A18d5A66B79F8C8c9D2b214D4A8214` |
