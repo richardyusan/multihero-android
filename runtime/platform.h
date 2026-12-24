@@ -24,10 +24,12 @@ std::string plat_data_dir();                             // writable directory, 
 void plat_log(const char *msg);
 [[noreturn]] void plat_exit(int code);
 float plat_screen_aspect();                              // physical width / height
+float plat_screen_height_mm();                           // physical height of the window (0 = unknown)
 bool plat_touch_overlay();                               // draw on-screen controls?
 
 // ---- implemented by the runtime, called by the backend
 void rt_init();
+void rt_game_to_screen(float x, float y, float *nx, float *ny);   // for tests
 void rt_key(int scancode, bool down);                   // DirectInput scancodes
 void rt_touch(int id, float nx, float ny, int action);  // nx,ny in 0..1 of the screen; 0=down 1=move 2=up
 void rt_touch_cancel_all();

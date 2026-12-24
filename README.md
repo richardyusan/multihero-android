@@ -31,6 +31,8 @@
 - Runs the original `mh.bb` game code: Adventure mode, VS mode, Capture the Flag, CPU opponents, items, unlocks and saves
 - **Tiny footprint**: ~2 MB native library per ABI, no engine, no Gradle
 - **Touch controls** in the side bars of wide screens: large D-pad + ATTACK / JUMP / SPECIAL / BLOCK / THROW / JUTSU / UP+SP / DN+SP buttons with icons, ESC / OK
+- **Fits phones and tablets**: buttons have the same size in millimetres everywhere and stay beside (or below) the
+  picture; **Options > button size** makes them smaller or larger
 - **Combo buttons**: **JUTSU** = super move (hold BLOCK + SPECIAL), **UP+SP** = up special (hold UP + SPECIAL,
   e.g. the extra air jump), **DN+SP** = down special (hold DOWN + SPECIAL)
 - **CHEATS** page in the main menu (and touch switches on the main menu): **INFINITE HEALTH**, **INFINITE JUTSU**

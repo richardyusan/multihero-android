@@ -1038,7 +1038,8 @@ If clickedBut(n) Then
 	Case 6:If curIdiom=1 Then curIdiom=2 Else curIdiom=1
 			idioms(curIdiom)
 	Case 7:PortSetCheat(3,1-PortCheat(3))	;[android port] enemy fighters on / off
-	Case 8:
+	Case 8:PortSetTouchSize((PortTouchSize()+1) Mod 3)	;[android port] touch buttons small / normal / large
+	Case 9:
 		If duringGameMenu=1 Then menuOption=5 Else menuOption=2
   End Select
 	If gamesound Then PlaySound ddhitsnd
@@ -1047,11 +1048,11 @@ Next
 
 ;----------Buttons attributes--------------------------
 x=0 : y=0
-buttonAmount = 8
+buttonAmount = 9
 For b= 1 To buttonAmount
-	If b=8 Then y=y+24
-	xBut(b)=180+x:yBut(b)=200+y:wBut(b)=290:hBut(b)=22
-	y=y+30
+	If b=9 Then y=y+16
+	xBut(b)=180+x:yBut(b)=190+y:wBut(b)=290:hBut(b)=22
+	y=y+29
 Next
 
 butText$(1)=strInfo$(19)
@@ -1061,7 +1062,8 @@ butText$(4)=strInfo$(46)
 butText$(5)=strInfo$(49)
 butText$(6)=strInfo$(16)
 butText$(7)="use enemies"
-butText$(8)=strInfo$(48)
+butText$(8)="button size"
+butText$(9)=strInfo$(48)
 
 ;-----Rendering menu --------------------------------
 fontType=1
@@ -1097,6 +1099,11 @@ EndIf
 
 pri xBut(6)+o, yBut(6), strInfo$(47)
 If PortCheat(3) Then pri xBut(7)+o, yBut(7), strInfo$(41) Else pri xBut(7)+o, yBut(7), strInfo$(42)
+Select PortTouchSize()	;[android port]
+	Case 0:pri xBut(8)+o, yBut(8), "small"
+	Case 1:pri xBut(8)+o, yBut(8), "normal"
+	Case 2:pri xBut(8)+o, yBut(8), "large"
+End Select
 
 For n=1 To 4
 	DrawImage pointerPic(n),xpointer(n),ypointer(n)

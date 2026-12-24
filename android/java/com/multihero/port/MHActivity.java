@@ -6,6 +6,7 @@ import android.content.Context;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.WindowManager;
 
@@ -33,6 +34,15 @@ public class MHActivity extends NativeActivity {
         } catch (Throwable t) {
             android.util.Log.w("MultiHero", "Wi-Fi lock failed", t);
         }
+    }
+
+    /** Real pixels per inch, for touch buttons with the same size in millimetres on phones and tablets. */
+    @SuppressWarnings("deprecation")
+    public float screenDpi() {
+        DisplayMetrics m = new DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(m);
+        float dpi = (m.xdpi + m.ydpi) / 2, logical = m.densityDpi;
+        return dpi > logical * 0.6f && dpi < logical * 1.7f ? dpi : logical;   // some devices report nonsense
     }
 
     @Override

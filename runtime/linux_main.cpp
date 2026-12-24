@@ -92,6 +92,7 @@ std::string plat_data_dir() { return g_data; }
 void plat_log(const char *m) { fprintf(stderr, "[mh] %s\n", m); }
 [[noreturn]] void plat_exit(int code) { save_shot("last.ppm"); fprintf(stderr, "exit(%d) at frame %d\n", code, g_frame); exit(code); }
 float plat_screen_aspect() { const char *a = getenv("MH_ASPECT"); return a ? (float)atof(a) : 2.0f; }
+float plat_screen_height_mm() { const char *a = getenv("MH_MM"); return a ? (float)atof(a) : 66.0f; }
 bool plat_touch_overlay() { return true; }
 
 int main() {

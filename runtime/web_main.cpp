@@ -55,6 +55,7 @@ EM_JS(void, js_audio_push, (const int16_t *p, int frames), {
 
 EM_JS(void, js_poll_pads, (), { if (Module.mhPollPads) Module.mhPollPads(); });
 EM_JS(double, js_aspect, (), { var c = Module.mhStage || document.body; return Math.max(1, c.clientWidth) / Math.max(1, c.clientHeight); });
+EM_JS(double, js_height, (), { var c = Module.mhStage || document.body; return Math.max(1, c.clientHeight); });
 EM_JS(void, js_exit, (int code), { if (Module.mhExit) Module.mhExit(code); });
 EM_JS(void, js_log, (const char *m), { console.log('[mh] ' + UTF8ToString(m)); });
 
@@ -134,6 +135,8 @@ void plat_log(const char *m) { js_log(m); }
 }
 
 float plat_screen_aspect() { return g_overlay ? (float)js_aspect() : 4.0f / 3.0f; }
+// a CSS pixel of phones and tablets is about 1/160 inch
+float plat_screen_height_mm() { return (float)js_height() * 25.4f / 160; }
 bool plat_touch_overlay() { return g_overlay; }
 
 int main() {

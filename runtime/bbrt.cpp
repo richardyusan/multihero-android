@@ -1171,8 +1171,8 @@ int bb_joytype(int p) { return port_ok(p) ? 1 : 0; }
 int bb_joygetkey(int) { return 0; }
 
 // =========================================================== screen composition + touch overlay
-// The 640x480 game picture is centred in a frame with the phone's aspect ratio; the touch
-// controls are drawn in the side bars (and over the picture edges on narrower screens).
+// The 640x480 game picture is centred in a frame with the screen's aspect ratio; the touch
+// controls are drawn in the bars beside it (or below it on 4:3 screens), see layout_screen().
 
 // 16x16 pixel-art icons for the buttons ('#' = pixel)
 static const char *ICON_FIST[16] = {
@@ -1250,7 +1250,7 @@ struct VButton {
 };
 static std::vector<VButton> g_vbuttons;
 static std::vector<uint32_t> g_screen;
-static int g_scr_w = 640, g_scr_h = 480, g_game_x = 0;
+static int g_scr_w = 640, g_scr_h = 480, g_game_x = 0, g_game_y = 0;
 static bool g_overlay = true;
 static std::map<int, int> g_touch_owner;   // touch id -> button index (or -1 = mouse, -2 = dpad)
 static int g_dpad_touch = -999;
@@ -1308,30 +1308,92 @@ static void run_macro() {
   }
 }
 
+// size of the touch buttons (Options > button size), saved in the data folder: 0 small, 1 normal, 2 large
+static int g_touch_size = -1;
+static bool g_layout_dirty = true;
+static bool g_btn_labels = true;           // false: all action buttons are too small for a label
+int bb_porttouchsize() {
+  if (g_touch_size < 0) {
+    g_touch_size = 1;
+    if (FILE *f = fopen((plat_data_dir() + "port_touch.cfg").c_str(), "r")) {
+      int v = 1;
+      if (fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 2) g_touch_size = v;
+      fclose(f);
+    }
+  }
+  return g_touch_size;
+}
+void bb_portsettouchsize(int v) {
+  g_touch_size = std::max(0, std::min(2, v));
+  g_layout_dirty = true;
+  if (FILE *f = fopen((plat_data_dir() + "port_touch.cfg").c_str(), "w")) { fprintf(f, "%d\n", g_touch_size); fclose(f); }
+}
+
+// The frame has the shape of the screen and holds the 640x480 picture at its original resolution.
+// Its size decides how large the picture looks: 480 high = the picture fills the height.
+//
+// Buttons are measured in millimetres: a thumb is as big on a tablet as on a phone. If the bars
+// beside a picture of full height are too narrow for them (tablets 16:10 / 3:2, older 16:9 phones),
+// the picture gets a little smaller instead of being covered. "k" is the size of a control compared
+// with the phone layout, whose numbers (51 = radius of ATTACK, 213 = both button columns) are used
+// everywhere below.
 static void layout_screen() {
-  float aspect = plat_screen_aspect();
-  if (aspect < 1.0f) aspect = 1.0f / aspect;
+  float aspect = plat_screen_aspect(), hmm = plat_screen_height_mm();
+  if (!(aspect > 0)) aspect = 2;
+  if (!(hmm > 30 && hmm < 700)) hmm = 66;
+  if (aspect < 1.0f) { hmm *= aspect; aspect = 1.0f / aspect; }
+  float wmm = hmm * aspect;
   g_overlay = plat_touch_overlay();
-  g_scr_h = g_gfx_h;
-  g_scr_w = std::max(g_gfx_w, (int)(g_gfx_h * aspect + 0.5f));
+  g_layout_dirty = false;
+  const float GW = (float)g_gfx_w, GH = (float)g_gfx_h;
+  static const float sizes[3] = {0.82f, 1.0f, 1.18f};
+  const bool phone = hmm < 95;
+  const float full = std::min(wmm / GW, hmm / GH);      // millimetres of a game pixel, largest picture
+  float unit = std::min(8.8f, std::max(6.5f, 7.0f + (hmm - 66) * 0.019f)) / 51 * sizes[bb_porttouchsize()];
+  unit = std::min(unit, hmm * 0.885f / 392);             // the four rows and the OK button above them must fit
+  float mm = full;
+  bool below = false;                                    // controls below the picture (4:3 tablets, foldables)
+  if (g_overlay) {
+    float beside = std::min((wmm - 2 * 213 * unit) / GW, hmm / GH);
+    float under = wmm >= 660 * unit ? std::min(wmm / GW, (hmm - 218 * unit) / GH) : 0;
+    below = under > beside;
+    mm = std::max(std::max(beside, under), full * (phone ? 0.80f : 0.70f));
+    if (mm > full * 0.995f) mm = full;
+  }
+  g_scr_w = std::max(g_gfx_w, (int)(wmm / mm + 0.5f));
+  g_scr_h = std::max(g_gfx_h, (int)(hmm / mm + 0.5f));
   g_game_x = (g_scr_w - g_gfx_w) / 2;
+  g_game_y = below ? 0 : (g_scr_h - g_gfx_h) / 2;
   g_screen.assign((size_t)g_scr_w * g_scr_h, 0);
+  std::vector<bool> held;                                // buttons under a finger stay pressed (same order)
+  for (auto &b : g_vbuttons) held.push_back(b.down);
   g_vbuttons.clear();
   float side = (float)g_game_x;
   float H = (float)g_scr_h, W = (float)g_scr_w;
+  float k = unit / mm;
+  if (!below && side < 213 * k) k = std::max(side / 213, k * 0.86f);
+  // big screens are held further up: lift the controls out of the corners
+  float lift = below ? 0 : std::min(18.0f, std::max(0.0f, (hmm - 95) * 0.33f)) / mm;
 
-  // Sizes are in the 480-pixel-high composite. On a small phone such as a Xiaomi 14 (landscape,
-  // 66 mm high) 100 of these pixels are about 14 mm: every button must be at least a thumb wide.
   // D-pad, bottom left: four separate keys, a bit above the corner where the thumb rests
-  g_dpad_r = 114;
-  g_dpad_cx = std::max(side / 2, g_dpad_r + 4);
-  g_dpad_cy = H - g_dpad_r - 14;
+  g_dpad_r = (phone && !below ? 114 : 104) * k;
+  if (!phone && !below) g_dpad_r = std::max(std::min(g_dpad_r, side / 2 - 3), 84 * k);
+  g_dpad_cx = std::max(below ? 0 : side / 2, g_dpad_r + 4 * k);
+  g_dpad_cy = H - g_dpad_r - (below ? 5 : 14) * k - lift;
 
   // action buttons, right side: two columns, so no button is squeezed between others.
   // Bottom to top: ATTACK JUMP / SPECIAL BLOCK / JUTSU THROW / DN+SP UP+SP
-  float br = 51, sr = 43;
-  float xr = W - std::max(br + 6, side / 4 + 1), xl = xr - 2 * br - 3;
-  float y1 = H - br - 8, y2 = y1 - 2 * br - 3, y3 = y2 - br - sr - 3, y4 = y3 - 2 * sr - 2;
+  float br = 51 * k, sr = (phone ? 43 : 48) * k;
+  g_btn_labels = sr >= 29;
+  float xr = W - std::max(br + 6 * k, below ? 0 : side / 4 + 1), xl = xr - 2 * br - 3 * k;
+  float y1 = H - br - (below ? 5 : 8) * k - lift, y2 = y1 - 2 * br - 3 * k, y3 = y2 - br - sr - 3 * k, y4 = y3 - 2 * sr - 2 * k;
+  float x3l = xl, x3r = xr, x4l = xl, x4r = xr;
+  if (below) {                       // two rows of four: DN+SP JUTSU ATTACK JUMP / UP+SP THROW SPECIAL BLOCK
+    x3l = x3r = xl - 2 * br - 3 * k;
+    x4l = x4r = x3l - 2 * br - 3 * k;
+    y3 = y4 = y1;
+  }
+  const float y3r = below ? y2 : y3, y4r = below ? y2 : y4;
   auto act = [&](int vb, float x, float y, float r, const char *lab, const char *const *ic, uint32_t col) {
     VButton b{};
     b.kind = VBK_ACTION; b.vb = vb; b.x = x; b.y = y; b.r = r;
@@ -1343,13 +1405,13 @@ static void layout_screen() {
   act(VB_SPECIAL, xl, y2, br, "SPECIAL", ICON_BOLT, 0x3c64e0);
   act(VB_BLOCK, xr, y2, br, "BLOCK", ICON_SHIELD, 0xe0a828);
   // JUTSU = hold BLOCK + press SPECIAL (the game's super move, superKey in mh.bb)
-  act(VB_BLOCK, xl, y3, sr, "JUTSU", ICON_JUTSU, 0xe0602c);
+  act(VB_BLOCK, x3l, y3, sr, "JUTSU", ICON_JUTSU, 0xe0602c);
   g_vbuttons.back().kind = VBK_COMBO;
-  act(VB_GRAB, xr, y3, sr, "THROW", ICON_THROW, 0x9c50d0);
+  act(VB_GRAB, x3r, y3r, sr, "THROW", ICON_THROW, 0x9c50d0);
   // the game's "down + special" / "up + special" moves
-  act(VB_DOWN, xl, y4, sr, "DN+SP", ICON_DNSP, 0x2cb0a8);
+  act(VB_DOWN, x4l, y4, sr, "DN+SP", ICON_DNSP, 0x2cb0a8);
   g_vbuttons.back().kind = VBK_COMBO;
-  act(VB_UP, xr, y4, sr, "UP+SP", ICON_UPSP, 0x2c8ce0);
+  act(VB_UP, x4r, y4r, sr, "UP+SP", ICON_UPSP, 0x2c8ce0);
   g_vbuttons.back().kind = VBK_COMBO;
 
   // pills at the top: ESC (left), OK (right), UNLOCK ALL (left, main menu only)
@@ -1361,17 +1423,43 @@ static void layout_screen() {
     g_vbuttons.push_back(b);
   };
   float pw = std::min(std::max(side - 24, 76.0f), 110.0f);
-  pill(VBK_KEY, 1, 12, 12, pw, 36, "ESC", nullptr, 0x505a78);
-  pill(VBK_KEY, 28, W - 12 - pw, 12, pw, 36, "OK", nullptr, 0x2f8a5a);
+  float cw = std::max(pw, std::min(150.0f, std::max(side - 14, 130.0f)));
+  float ex = 12, ey = 12, ox = W - 12 - pw, cx = 12, cy = 58, cdx = 0, cdy = 46;
+  if (below) {                       // in the middle of the bar below the picture
+    float x0 = g_dpad_cx + g_dpad_r + 8, x1 = x4l - sr - 8, mid = (x0 + x1) / 2;
+    pw = std::min(110.0f, std::max(76.0f, (x1 - x0 - 8) / 2));
+    ex = mid - pw - 4; ox = mid + 4; ey = H - 46;
+    cw = 130; cx = mid - cw - 4; cdx = cw + 8; cy = ey - 92;
+    if (x1 - x0 < 2 * cw + 8) { cx = 12; cy = 12; cdx = 0; }
+  } else if (!phone) {               // centred in the bars
+    ex = std::max(12.0f, (side - pw) / 2); ox = W - ex - pw;
+    if (side < 126) cw = std::max(102.0f, side - 4);     // narrow bars: no icons
+    cx = std::max(2.0f, (side - cw) / 2);
+  }
+  const bool cicons = cw >= 120;
+  pill(VBK_KEY, 1, ex, ey, pw, 36, "ESC", nullptr, 0x505a78);
+  pill(VBK_KEY, 28, ox, ey, pw, 36, "OK", nullptr, 0x2f8a5a);
+  // main menu only: UNLOCK ALL and the switches (scancode field = id for PortCheat)
+  auto cpos = [&](int i, float &x, float &y) {
+    if (cdx > 0) { x = cx + (i & 1) * cdx; y = cy + (i >> 1) * cdy; } else { x = cx; y = cy + i * cdy; }
+  };
+  float px, py;
+  cpos(0, px, py);
   g_unlock_btn = (int)g_vbuttons.size();
-  pill(VBK_UNLOCK, 0, 12, 58, std::max(pw, 150.0f), 36, "UNLOCK ALL", ICON_LOCK, 0xc08a20);
-  // adventure cheats (main menu only): scancode field = cheat id
-  g_cheat_btn[0] = (int)g_vbuttons.size();
-  pill(VBK_CHEAT, 1, 12, 104, std::max(pw, 150.0f), 36, "INF HEALTH", ICON_HEART, 0x5a5f78);
-  g_cheat_btn[1] = (int)g_vbuttons.size();
-  pill(VBK_CHEAT, 2, 12, 150, std::max(pw, 150.0f), 36, "INF JUTSU", ICON_JUTSU, 0x5a5f78);
-  g_cheat_btn[2] = (int)g_vbuttons.size();
-  pill(VBK_CHEAT, 3, 12, 196, std::max(pw, 150.0f), 36, "ENEMIES", ICON_FIST, 0x5a5f78);
+  pill(VBK_UNLOCK, 0, px, py, cw, 36, "UNLOCK ALL", cicons ? ICON_LOCK : nullptr, 0xc08a20);
+  static const char *const cname[3] = {"INF HEALTH", "INF JUTSU", "ENEMIES"};
+  const char *const *cicon[3] = {ICON_HEART, ICON_JUTSU, ICON_FIST};
+  for (int i = 0; i < 3; i++) {
+    cpos(i + 1, px, py);
+    g_cheat_btn[i] = (int)g_vbuttons.size();
+    pill(VBK_CHEAT, i + 1, px, py, cw, 36, cname[i], cicons ? cicon[i] : nullptr, 0x5a5f78);
+  }
+  for (size_t i = 0; i < held.size() && i < g_vbuttons.size(); i++) g_vbuttons[i].down = held[i];
+}
+// game coordinates -> 0..1 of the screen (for the test programs)
+void rt_game_to_screen(float x, float y, float *nx, float *ny) {
+  *nx = (x + g_game_x) / g_scr_w;
+  *ny = (y + g_game_y) / g_scr_h;
 }
 
 static void key_for_vb(int vb, bool down);
@@ -1572,7 +1660,7 @@ void rt_touch(int id, float nx, float ny, int action) {
     g_touch_owner[id] = -1;
     std::lock_guard<std::mutex> lk(g_in_mx);
     g_mouse_x = std::max(0, std::min(g_gfx_w - 1, (int)(x - g_game_x)));
-    g_mouse_y = std::max(0, std::min(g_gfx_h - 1, (int)y));
+    g_mouse_y = std::max(0, std::min(g_gfx_h - 1, (int)(y - g_game_y)));
     g_mouse_down[1] = true;
     g_mouse_hits[1]++;
     return;
@@ -1586,7 +1674,7 @@ void rt_touch(int id, float nx, float ny, int action) {
   } else if (owner == -1) {
     std::lock_guard<std::mutex> lk(g_in_mx);
     g_mouse_x = std::max(0, std::min(g_gfx_w - 1, (int)(x - g_game_x)));
-    g_mouse_y = std::max(0, std::min(g_gfx_h - 1, (int)y));
+    g_mouse_y = std::max(0, std::min(g_gfx_h - 1, (int)(y - g_game_y)));
     if (action == 2) g_mouse_down[1] = false;
   } else if (action == 2) {
     set_button(owner, false);
@@ -1597,7 +1685,7 @@ void rt_touch(int id, float nx, float ny, int action) {
 void rt_mouse(float nx, float ny, int button, bool down) {
   std::lock_guard<std::mutex> lk(g_in_mx);
   g_mouse_x = std::max(0, std::min(g_gfx_w - 1, (int)(nx * g_scr_w - g_game_x)));
-  g_mouse_y = std::max(0, std::min(g_gfx_h - 1, (int)(ny * g_scr_h)));
+  g_mouse_y = std::max(0, std::min(g_gfx_h - 1, (int)(ny * g_scr_h - g_game_y)));
   if (button >= 1 && button <= 3) {
     if (down && !g_mouse_down[button]) g_mouse_hits[button]++;
     g_mouse_down[button] = down;
@@ -1731,7 +1819,10 @@ static void text(int x, int y, const char *s, uint32_t c, int alpha = 256) {
 static void text_center(float cx, int y, const char *s, uint32_t c, int alpha = 256) {
   text((int)(cx - strlen(s) * 4), y, s, c, alpha);
 }
-static bool over_game(float x0, float x1) { return x1 > g_game_x && x0 < g_game_x + g_gfx_w; }
+// does this box cover the picture (by more than a little edge)?
+static bool over_game(float x0, float y0, float x1, float y1, float edge) {
+  return x1 > g_game_x + edge && x0 < g_game_x + g_gfx_w - edge && y1 > g_game_y + edge && y0 < g_game_y + g_gfx_h - edge;
+}
 static void triangle(float cx, float cy, float size, int dir, uint32_t c, int alpha) {
   // dir: 0 up, 1 down, 2 left, 3 right
   for (int y = (int)(cy - size); y <= (int)(cy + size); y++)
@@ -1748,28 +1839,29 @@ static void triangle(float cx, float cy, float size, int dir, uint32_t c, int al
 
 static void draw_dpad() {
   float cx = g_dpad_cx, cy = g_dpad_cy, R = g_dpad_r;
-  bool faint = over_game(cx - R, cx + R) && g_game_x < 150;
+  bool faint = over_game(cx - R, cy - R * 0.33f, cx + R, cy + R * 0.33f, R * 0.35f);
   int a = faint ? 150 : 235;
   disc(cx, cy, R + 3, 0x2a2e40, 0x14161f, a / 2);
   // four big keys (74 x 70), lit while pressed
-  const float hw = R * 0.33f, in = R * 0.36f, len = R - in;
+  const float q = R / 114, hw = R * 0.33f, in = R * 0.36f, len = R - in;
   static const char *const names[4] = {"UP", "DOWN", "LEFT", "RIGHT"};
   const float ax[4] = {0, 0, -1, 1}, ay[4] = {-1, 1, 0, 0};
   for (int i = 0; i < 4; i++) {
     float mx = cx + ax[i] * (in + len / 2), my = cy + ay[i] * (in + len / 2);
     float w = i < 2 ? hw * 2 : len, h = i < 2 ? len : hw * 2;
     bool on = g_dpad_dir[i] != 0;
-    rrect(mx - w / 2 + 2, my - h / 2 + 4, w, h, 14, 0x000000, 0x000000, a / 3);
-    rrect(mx - w / 2 - 2, my - h / 2 - 2, w + 4, h + 4, 16, on ? 0xfff0b0 : 0x8088ac, on ? 0xc08818 : 0x3c4260, a);
-    rrect(mx - w / 2, my - h / 2, w, h, 14, on ? 0xffe27a : 0x5a607c, on ? 0xd8a020 : 0x343a52, a);
-    triangle(mx, my - 8, 24, i, on ? 0x3a2a00 : 0xf2f4ff, a);
-    text_center(mx, (int)(my + (i == 0 ? 10 : 13)), names[i], on ? 0x3a2a00 : 0xc8cee8, a);
+    rrect(mx - w / 2 + 2, my - h / 2 + 4, w, h, 14 * q, 0x000000, 0x000000, a / 3);
+    rrect(mx - w / 2 - 2, my - h / 2 - 2, w + 4, h + 4, 14 * q + 2, on ? 0xfff0b0 : 0x8088ac, on ? 0xc08818 : 0x3c4260, a);
+    rrect(mx - w / 2, my - h / 2, w, h, 14 * q, on ? 0xffe27a : 0x5a607c, on ? 0xd8a020 : 0x343a52, a);
+    bool label = len >= 42;
+    triangle(mx, my - (label ? 8 : 0), 24 * q, i, on ? 0x3a2a00 : 0xf2f4ff, a);
+    if (label) text_center(mx, (int)(my + std::min((i == 0 ? 10 : 13) * q, h / 2 - 18)), names[i], on ? 0x3a2a00 : 0xc8cee8, a);
   }
   disc(cx, cy, R * 0.24f, 0x3a3f58, 0x23263a, a);
 }
 
 static void draw_action(const VButton &b) {
-  bool faint = b.x - b.r * 0.6f < g_game_x + g_gfx_w;     // mostly on the picture (16:9, 4:3 screens)
+  bool faint = over_game(b.x - b.r, b.y - b.r, b.x + b.r, b.y + b.r, b.r * 0.4f);   // on the picture
   int a = faint ? 170 : 240;
   float r = b.down ? b.r * 0.93f : b.r;
   uint32_t base = b.down ? shade(b.color, 1.35f) : b.color;
@@ -1779,10 +1871,15 @@ static void draw_action(const VButton &b) {
   ring(b.x, b.y, r, 2.5f, shade(base, 0.35f), a);
   ring(b.x, b.y, r - 2.5f, 1.5f, shade(base, 1.7f), a / 2);
   int scale = r >= 44 ? 3 : 2;
-  bool label = b.r >= 34;
-  icon(b.icon, b.x, b.y - (label ? (scale == 3 ? 9 : 7) : 0), scale, 0xffffff, a);
-  if (label) text_center(b.x, (int)(b.y + r * 0.38f), b.label, 0xffffff, a);
-  else if (!faint) text_center(b.x, (int)(b.y + r + 2), b.label, 0xd8d8e8, a);
+  if (b.r >= 38) {
+    icon(b.icon, b.x, b.y - (scale == 3 ? 9 : 7), scale, 0xffffff, a);
+    text_center(b.x, (int)(b.y + r * 0.38f), b.label, 0xffffff, a);
+  } else if (g_btn_labels) {          // tablets: few pixels, but large enough in millimetres
+    icon(b.icon, b.x, b.y - r * 0.3f, 2, 0xffffff, a);
+    text_center(b.x, (int)(b.y + r * 0.2f), b.label, 0xffffff, a);
+  } else {
+    icon(b.icon, b.x, b.y, 2, 0xffffff, a);      // no room for the label
+  }
 }
 
 static void draw_pill(const VButton &b, bool done) {
@@ -1799,7 +1896,7 @@ static void draw_pill(const VButton &b, bool done) {
     icon(ic, ix, b.y + b.h / 2, 1, 0xffffff, a);
     text((int)(ix + 14), (int)(b.y + b.h / 2 - 8), lab, 0xffffff, a);
   } else {
-    if (b.scancode == 1) {   // ESC: back arrow
+    if (b.kind == VBK_KEY && b.scancode == 1) {   // ESC: back arrow
       triangle(b.x + 18, b.y + b.h / 2, 8, 2, 0xffffff, a);
       text((int)(b.x + 28 + (b.w - 28 - strlen(lab) * 8) / 2), (int)(b.y + b.h / 2 - 8), lab, 0xffffff, a);
     } else {
@@ -1811,7 +1908,7 @@ static void draw_pill(const VButton &b, bool done) {
 static void draw_toast() {
   if (g_toast.empty() || plat_ms() > g_toast_until) return;
   float w = g_toast.size() * 8 + 40, h = 40;
-  float x = (g_scr_w - w) / 2, y = 96;
+  float x = (g_scr_w - w) / 2, y = g_game_y + 96.0f;
   rrect(x + 2, y + 3, w, h, 12, 0x000000, 0x000000, 90);
   rrect(x, y, w, h, 12, 0x3a9a5a, 0x1d5c34, 240);
   text_center(g_scr_w / 2.0f, (int)(y + 12), g_toast.c_str(), 0xffffff);
@@ -1826,7 +1923,7 @@ static void present_frame() {
   int aspect_now = (int)(plat_screen_aspect() * 1000);
   static int aspect_prev = -1;
   static int overlay_prev = -1;
-  if (aspect_now != aspect_prev || (int)plat_touch_overlay() != overlay_prev || g_screen.empty()) {
+  if (aspect_now != aspect_prev || (int)plat_touch_overlay() != overlay_prev || g_layout_dirty || g_screen.empty()) {
     aspect_prev = aspect_now;
     overlay_prev = plat_touch_overlay();
     layout_screen();
@@ -1836,13 +1933,16 @@ static void present_frame() {
     uint32_t c = blend(0x1a1d2a, 0x0c0d14, y * 256 / g_scr_h);
     std::fill(g_screen.begin() + (size_t)y * g_scr_w, g_screen.begin() + (size_t)(y + 1) * g_scr_w, c);
   }
-  for (int y = 0; y < g_gfx_h && y < g_scr_h; y++)
-    memcpy(&g_screen[(size_t)y * g_scr_w + g_game_x], &f->px[(size_t)y * f->w], g_gfx_w * 4);
+  for (int y = 0; y < g_gfx_h && y + g_game_y < g_scr_h; y++)
+    memcpy(&g_screen[(size_t)(y + g_game_y) * g_scr_w + g_game_x], &f->px[(size_t)y * f->w], g_gfx_w * 4);
   if (g_game_x > 2)
-    for (int y = 0; y < g_scr_h; y++) {
+    for (int y = g_game_y; y < g_game_y + g_gfx_h && y < g_scr_h; y++) {
       g_screen[(size_t)y * g_scr_w + g_game_x - 1] = 0x3a3f58;
       g_screen[(size_t)y * g_scr_w + g_game_x + g_gfx_w] = 0x3a3f58;
     }
+  for (int y : {g_game_y - 1, g_game_y + g_gfx_h})
+    if (y >= 0 && y < g_scr_h)
+      std::fill_n(g_screen.begin() + (size_t)y * g_scr_w + g_game_x, g_gfx_w, 0x3a3f58u);
   if (g_overlay) {
     if (g_unlock_btn >= 0) {
       VButton &u = g_vbuttons[g_unlock_btn];

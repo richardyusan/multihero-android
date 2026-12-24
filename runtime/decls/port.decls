@@ -9,6 +9,8 @@ PortActDown%(player%, action%) ; 1 while touch / game pad holds the action (0 up
 PortActHit%(player%, action%)  ; presses of that action since the last call
 PortCheat%(id%)            ; switches from the main menu: 1 = infinite health, 2 = infinite jutsu, 3 = enemy fighters
 PortSetCheat(id%, on%)     ; switch an adventure cheat on/off (saved), same as the touch pills
+PortTouchSize%()           ; size of the touch buttons: 0 small, 1 normal, 2 large
+PortSetTouchSize(size%)    ; ... change it (saved)
 PortResizeImage%(image%, w%, h%) ; new image: the picture scaled to w x h (thumbnails)
 PortFitImage%(image%, w%, h%) ; new image: a sprite (black = transparent) shrunk to fit w x h, never enlarged
 PortBigImage%(image%, w%, h%) ; new image: a sprite enlarged (whole number) to at most w x h with a white outline

@@ -266,21 +266,26 @@ graphics when a stage is loaded.
 ### Screen layout
 
 The game draws into a 640×480 buffer. Each frame the runtime builds a **composite frame** with the
-same aspect ratio as the phone (480 pixels high, e.g. 1067 wide on a 20:9 screen):
+same aspect ratio as the screen and the picture in it at its original resolution (480 pixels high or more,
+e.g. 1068 × 480 on a 20:9 phone, 917 × 573 on an 11 inch 16:10 tablet):
 
 ```
 ┌────────────┬──────────────────────────┬────────────┐
 │ ESC        │                          │         OK │
-│ UNLOCK ALL │      game 640 × 480      │JUTSU  THROW│
-│ (main menu)│   (touch = mouse click)  │   BLOCK    │
-│   D-pad    │                          │ SPEC.  JUMP│
-│            │                          │   ATTACK   │
+│ UNLOCK ALL │                          │DN+SP  UP+SP│
+│ (main menu)│      game 640 × 480      │JUTSU  THROW│
+│    UP      │   (touch = mouse click)  │SPEC.  BLOCK│
+│ LEFT RIGHT │                          │ATTACK JUMP │
+│   DOWN     │                          │            │
 └────────────┴──────────────────────────┴────────────┘
 ```
 
-Sizes (in the 480-pixel-high composite, so they scale with the screen): D-pad radius 108, action
-buttons radius 48 (THROW and JUTSU 36), ESC/OK pills 36 high. Each button has a pixel-art icon and a label.
-On 16:9 and 4:3 screens the controls overlap the picture edges and are drawn semi-transparent there.
+`layout_screen()` in `bbrt.cpp` measures the controls in **millimetres** (`plat_screen_height_mm()`: window height and
+the real dpi from `MHActivity.screenDpi()`): ATTACK has a radius of 7 mm on a phone and 8.6 mm on an 11 inch tablet,
+times the setting in Options > button size (0.82 / 1 / 1.18, saved in `port_touch.cfg`). Then it takes the largest
+picture that leaves room for the controls: beside the picture, or below it (4:3 tablets, foldables). Without touch
+controls (game pad) the picture fills the height. Try a layout on the PC with
+`MH_ASPECT=1.6 MH_MM=148 scripts/test_linux.sh`.
 
 The Blitz code tells the overlay which screen is shown with `PortScreen(id)` (`runtime/decls/port.decls`):
 `1` = main menu (shows **UNLOCK ALL**), `2` = online lobby (D-pad and action buttons hidden, so they

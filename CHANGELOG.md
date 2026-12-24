@@ -6,6 +6,17 @@
 - New screenshots: menu, Adventure, character select, VS, controls, cheats page, unlock, online lobby, room and an
   online match (Android vs a web player on Server 3).
 
+## 1.11.1 – 2026-12-24
+- **Touch controls no longer cover the picture on tablets** (found on a Redmi Pad 2, 11 inch 16:10). Buttons are now
+  measured in millimetres instead of a share of the screen height, so they are thumb-sized on a tablet too. Where the
+  bars beside a full-height picture are too narrow, the picture gets a little smaller instead of being covered:
+  - 16:10 and 3:2 tablets: controls beside the picture and a bit higher up, where the thumbs are;
+  - 4:3 tablets and foldables: controls below the picture;
+  - 16:9 to 19.5:9 phones: next to nothing is covered any more; 20:9 phones look as before.
+- With a game pad connected the controls disappear and the picture uses the whole height, as before.
+- New **Options > button size**: small / normal / large (saved).
+- versionCode 13, versionName 0.96-android1.11.1.
+
 ## 1.11.0 – 2026-12-24
 - **Every enemy fighter has its own jutsu** (JUTSU button = BLOCK + SPECIAL with a full bar), `src/jutsu.bb`:
   pig *boulder roll*, alien *acid rain*, foot clan *smoke ambush*, shredder *steel tempest*, thug *street fury*, red horns
