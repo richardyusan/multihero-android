@@ -81,6 +81,7 @@ Next
 For n=1 To 3	;unlock first 3 characters by default for any mod
 	characterOpen(n)=1
 Next
+characterOpen(11)=1	;[android port] bayu is always open
 
 If curModId = 1 Then
 	mapOpen(1)=1	;unlock first adventure stage by default
@@ -525,11 +526,7 @@ Function selectPlayer(i,n,dir)
 If zAi(i)=1	Then
   If dir=1 Then di=1 Else di=-1   ;Select Next or previous
 
-	oldGuy=curGuy(i)
-	curGuy(i)=curGuy(i)+di
-	If characterOpen(curGuy(i))=0 Then curGuy(i) = oldGuy
-	If curGuy(i) < 1 Then curGuy(i) = 8
-	zThumbNail(i)=butpic(n)
+	curGuy(i)=portNextGuy(curGuy(i),di)	;[android port] next open fighter, enemies included
 EndIf
 
 End Function 
@@ -537,32 +534,15 @@ End Function
 ;----------- MENU (character select)----------------------------------------
 Function menu()
 
+portCheckGuys()	;[android port]
 pointers
 
 For n=1 To ButtonAmount
 If clickedBut(n) Then
-	Select n	;Add character, add CASE 11 for your new guy, make you set curGuy(clickedBy(n) to 11 in the new line
-	Case 1:
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=1:zThumbNail(clickedBy(n))=butpic(n)
-	Case 2
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=2:zThumbNail(clickedBy(n))=butpic(n)
-	Case 3
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=3:zThumbNail(clickedBy(n))=butpic(n)
-	Case 4
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=4:zThumbNail(clickedBy(n))=butpic(n)
-	Case 5
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=5:zThumbNail(clickedBy(n))=butpic(n)
-	Case 6
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=6:zThumbNail(clickedBy(n))=butpic(n)
-	Case 7
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=7:zThumbNail(clickedBy(n))=butpic(n)
-	Case 8
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=8:zThumbNail(clickedBy(n))=butpic(n)
-        Case 9
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=9:zThumbNail(clickedBy(n))=butpic(n)
-	Case 10
-		If characterOpen(n)=1 Then curGuy(clickedBy(n))=10:zThumbNail(clickedBy(n))=butpic(n)
-		
+	If n =< portRosterCount() Then	;[android port] fighters, and the enemies when "enemy fighters" is on
+		If portGuyOpen(portRoster(n)) Then curGuy(clickedBy(n))=portRoster(n)
+	EndIf
+	Select n
 	Case 50 ;Select game mode on vs
 		gamemode=gamemode+1
 		If gamemode >4 Then gamemode=1
@@ -630,9 +610,7 @@ If clickedBut(n) Then
 		Select ButSeq(60)
 		Case 0:ButSeq(60)=1:zon(k)=1:zAI(k)=0
 		Case 1:ButSeq(60)=2:zon(k)=1:zAI(k)=1
-.anotherCharacter1
-			   curGuy(1)=Rand(1,8):zThumbNail(1)=butpic(curGuy(1))
-    		   If characterOpen(curGuy(1))=0 Then Goto anotherCharacter1
+			   curGuy(1)=portRandomGuy()	;[android port]
 			  If vsMode=0 Then ButSeq(60)=0:zon(k)=0:zAI(k)=0
 		Case 2:ButSeq(60)=0:zon(k)=0:zAI(k)=0
 		End Select
@@ -641,9 +619,7 @@ If clickedBut(n) Then
 		Select ButSeq(61)
 		Case 0:ButSeq(61)=1:zon(k)=1:zAI(k)=0
 		Case 1:ButSeq(61)=2:zon(k)=1:zAI(k)=1
-.anotherCharacter2
-	           curGuy(2)=Rand(1,8):zThumbNail(2)=butpic(curGuy(2))
-	           If characterOpen(curGuy(2))=0 Then Goto anotherCharacter2
+	           curGuy(2)=portRandomGuy()	;[android port]
 	           If vsMode=0 Then ButSeq(61)=0:zon(k)=0:zAI(k)=0
 		Case 2:ButSeq(61)=0:zon(k)=0:zAI(k)=0
 		End Select
@@ -652,9 +628,7 @@ If clickedBut(n) Then
 		Select ButSeq(62)
 		Case 0:ButSeq(62)=1:zon(k)=1:zAI(k)=0
 		Case 1:ButSeq(62)=2:zon(k)=1:zAI(k)=1
-.anotherCharacter3
-	           curGuy(3)=Rand(1,8):zThumbNail(3)=butpic(curGuy(3))
-	           If characterOpen(curGuy(3))=0 Then Goto anotherCharacter3
+	           curGuy(3)=portRandomGuy()	;[android port]
 	           If vsMode=0 Then ButSeq(62)=0:zon(k)=0:zAI(k)=0
 		Case 2:ButSeq(62)=0:zon(k)=0:zAI(k)=0
 		End Select
@@ -663,9 +637,7 @@ If clickedBut(n) Then
 		Select ButSeq(63)
 		Case 0:ButSeq(63)=1:zon(k)=1:zAI(k)=0
 		Case 1:ButSeq(63)=2:zon(k)=1:zAI(k)=1
-.anotherCharacter4
-		      curGuy(4)=Rand(1,8):zThumbNail(4)=butpic(curGuy(4))
-		      If characterOpen(curGuy(4))=0 Then Goto anotherCharacter4
+		      curGuy(4)=portRandomGuy()	;[android port]
 		      If vsMode=0 Then ButSeq(63)=0:zon(k)=0:zAI(k)=0
 		Case 2:ButSeq(63)=0:zon(k)=0:zAI(k)=0
 		End Select
@@ -750,11 +722,7 @@ buttonAmount = 80
 fontType = 2
 
 
-For b= 1 To characterAmount
-xBut(b)=70+x:yBut(b)=45:wBut(b)=50:hBut(b)=60
-x=x+50:
-pri xbut(b)+5,ybut(b)+10, butTExt(b)
-Next
+portRosterLayout()	;[android port] one row of fighters, a second row with the enemies
 
 x=0
 For b= 55 To 58
@@ -793,12 +761,11 @@ xBut(71)=470:yBut(71)=450:wBut(71)=158:hBut(71)=20
 TileImage backg,xtileimg,ytileimg
 ;xtileimg=xtileimg+.1:ytileimg=ytileimg+.1
 
-For b= 1 To characterAmount ;characters to select
-	drawimage board3,xbut(b),ybut(b)
-	;Color 100,100,100:Rect xbut(b),ybut(b),wbut(b),hBut(b),1
-	;Color 200,200,200:Rect xbut(b),ybut(b),wbut(b),hBut(b),0
-	If characterOpen(b)=1 Then
-		DrawImage butpic2(b),xbut(b)+10,( ybut(b)-ImageHeight(butpic2(b)) ) +56
+For b= 1 To portRosterCount() ;characters to select
+	g=portRoster(b)
+	DrawImage board3,xbut(b),ybut(b)
+	If portGuyOpen(g) Then
+		DrawImage portThumb(g),xbut(b)+25-ImageWidth(portThumb(g))/2,ybut(b)+56-ImageHeight(portThumb(g))
 	Else
 	    DrawImage lock,xbut(b)+10, ybut(b)+15
 	EndIf
@@ -866,7 +833,7 @@ For b=55 To 58  ;team, selected player
 			pri xbut(b)+5,ybut(b)+3,strInfo$(31)
 		EndIf
 	EndIf
-	If CurGuy(n) > 0 And zon(n) > 0 Then DrawImage butpic2(CurGuy(n)),xbut(b)+25,350-ImageHeight(butpic2(curGuy(n)))
+	If CurGuy(n) > 0 And zon(n) > 0 Then DrawImage butpic2(CurGuy(n)),xbut(b)+43-ImageWidth(butpic2(curGuy(n)))/2,350-ImageHeight(butpic2(curGuy(n)))
 Next
 
 n=0
@@ -1070,7 +1037,8 @@ If clickedBut(n) Then
 	Case 5:menuOption=4
 	Case 6:If curIdiom=1 Then curIdiom=2 Else curIdiom=1
 			idioms(curIdiom)
-	Case 7:
+	Case 7:PortSetCheat(3,1-PortCheat(3))	;[android port] enemy fighters on / off
+	Case 8:
 		If duringGameMenu=1 Then menuOption=5 Else menuOption=2
   End Select
 	If gamesound Then PlaySound ddhitsnd
@@ -1079,9 +1047,9 @@ Next
 
 ;----------Buttons attributes--------------------------
 x=0 : y=0
-buttonAmount = 7
+buttonAmount = 8
 For b= 1 To buttonAmount
-	If b=7 Then y=y+50
+	If b=8 Then y=y+24
 	xBut(b)=180+x:yBut(b)=200+y:wBut(b)=290:hBut(b)=22
 	y=y+30
 Next
@@ -1092,7 +1060,8 @@ butText$(3)=strInfo$(45)
 butText$(4)=strInfo$(46)
 butText$(5)=strInfo$(49)
 butText$(6)=strInfo$(16)
-butText$(7)=strInfo$(48)
+butText$(7)="use enemies"
+butText$(8)=strInfo$(48)
 
 ;-----Rendering menu --------------------------------
 fontType=1
@@ -1127,6 +1096,7 @@ Else
 EndIf
 
 pri xBut(6)+o, yBut(6), strInfo$(47)
+If PortCheat(3) Then pri xBut(7)+o, yBut(7), strInfo$(41) Else pri xBut(7)+o, yBut(7), strInfo$(42)
 
 For n=1 To 4
 	DrawImage pointerPic(n),xpointer(n),ypointer(n)
@@ -1802,6 +1772,6 @@ Function gameIntro()
 
 End Function 
 ;---------------------- Roll Credits ------------------------
-Function rollCredits()
-
-End Function 
+Function rollCredits()	;[android port] empty in the 0.96 source: credits in port.bb
+portCredits()
+End Function

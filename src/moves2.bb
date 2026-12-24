@@ -283,19 +283,24 @@ Case 2	;flying kick
 	If zBlowSeq(n) = a And gameSound Then PlaySound blowsnd
 	If zBlowSeq(n) > a And zBlowSeq(n) =< b Then
 		zani(n)=8:zf(n)=2
-		portBlow(n,0,32,15,25,0,6,60,15,rashHitSnd)
+		portHit(n,6,60,15,rashHitSnd):portLine(n,0,32,7):portLine(n,0,28,11):portLine(n,0,20,16)
 	EndIf
 	If zBlowSeq(n) > b Then zBlowSeq(n)=0:zBlow(n)=0:zBlowStill(n)=0
 	If zongnd(n)=1 And zBlowStill(n)=0 And zBlowSeq(n) > 2 Then zBlow(n)=0:zblowseq(n)=0
 
-Case 5	;rising uppercut
-	a=6: b=a+14: c=b+10
+Case 5	;rising uppercut: claw thrust (zuspecial1), then both claws up (zspecial5)
+	a=6: b=a+14: c=b+10: m=a+7
 	zNoMove(n)=1
 	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=3:zf(n)=1
 	If zBlowSeq(n) = a And gameSound Then PlaySound blowsnd
-	If zBlowSeq(n) => a And zBlowSeq(n) < b Then
-		zani(n)=7:zf(n)=1:movey(n,-3):zNoGrav(n)=1
-		portBlow(n,0,24,40,52,62,8,60,15,highpunchsnd)
+	If zBlowSeq(n) => a And zBlowSeq(n) < b Then movey(n,-3):zNoGrav(n)=1
+	If zBlowSeq(n) => a And zBlowSeq(n) < m Then
+		zani(n)=7:zf(n)=1
+		portHit(n,8,60,15,highpunchsnd):portLine(n,0,23,25):portLine(n,0,18,31):portLine(n,0,15,39)
+	EndIf
+	If zBlowSeq(n) => m And zBlowSeq(n) < b Then
+		zani(n)=10:zf(n)=5
+		portHit(n,8,60,15,highpunchsnd):portLine(n,0,12,40):portLine(n,0,11,52):portLine(n,0,9,61)
 	EndIf
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=4:zf(n)=1
 	If zBlowSeq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0
@@ -309,38 +314,51 @@ Case 7,9,14	;blade dash
 	If zBlowSeq(n) => a And zBlowSeq(n) < b Then zani(n)=10:zf(n)=2:movex2(n,zBlowDir(n),3)
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then
 		zani(n)=10:zf(n)=3:movex2(n,zBlowDir(n),3)
-		portBlow(n,0,32,15,30,42,dmg,60,15,slashsnd)
+		portHit(n,dmg,60,15,slashsnd):portLine(n,0,14,20):portLine(n,0,20,28):portLine(n,0,27,34)
 	EndIf
 	If zBlowSeq(n) => c And zBlowSeq(n) < d Then
 		zani(n)=10:zf(n)=4:movex2(n,zBlowDir(n),2)
-		portBlow(n,0,26,20,40,55,dmg,60,15,slashsnd)
+		portHit(n,dmg,60,15,slashsnd):portLine(n,0,13,36):portLine(n,0,22,46):portLine(n,0,18,54)
 	EndIf
 	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=10:zf(n)=5
 	If zBlowSeq(n) => e And zBlowSeq(n) < f Then zani(n)=1:zf(n)=0
 	If zBlowSeq(n) => f Then zBlowSeq(n)=0:zBlow(n)=0:If zCurBlow(n)=14 Then zSuperBar(n)=0
 
-Case 4,10,3,6,11,12,13	;kick (low for 4)
+Case 10	;claws up
+	a=7: b=a+5: c=b+9: d=c+7
+	zNoMove(n)=1: zNoJump(n)=1
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=10:zf(n)=2
+	If zBlowSeq(n) = a And gameSound Then PlaySound slashsnd
+	If zBlowSeq(n) => a And zBlowSeq(n) < b Then
+		zani(n)=10:zf(n)=4
+		portHit(n,6,50,15,slashsnd):portLine(n,0,17,42):portLine(n,0,22,46):portLine(n,0,18,54)
+	EndIf
+	If zBlowSeq(n) => b And zBlowSeq(n) < c Then
+		zani(n)=10:zf(n)=5
+		portHit(n,6,50,15,slashsnd):portLine(n,0,12,40):portLine(n,0,11,52):portLine(n,0,9,61)
+	EndIf
+	If zBlowSeq(n) => c And zBlowSeq(n) < d Then zani(n)=6:zf(n)=1
+	If zBlowSeq(n) => d Then zBlowSeq(n)=0:zBlow(n)=0
+
+Case 4,3,6,11,12,13	;low claw slash: arm raised (zblow3), then down in front (zblow4)
 	a=8: b=a+10: c=b+8
 	zNoMove(n)=1: zNoJump(n)=1
 	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=3
+	If zBlowSeq(n) = a And gameSound Then PlaySound slashsnd
 	If zBlowSeq(n) => a And zBlowSeq(n) < b Then
 		zani(n)=6:zf(n)=4
-		If zCurBlow(n)=4 Then
-			portBlow(n,0,32,6,14,22,6,50,15,mikeKickSnd)
-		Else
-			portBlow(n,0,32,22,32,40,6,50,15,mikeKickSnd)
-		EndIf
+		portHit(n,6,50,15,slashsnd):portLine(n,0,32,7):portLine(n,0,27,18):portLine(n,0,24,27)
 	EndIf
-	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=6:zf(n)=3
+	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=6:zf(n)=1
 	If zBlowSeq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0
 
-Default	;punch (1, grab button and the rest)
+Default	;claw punch: arm back (zblow2), then thrust (zspecial3)
 	a=8: b=a+8: c=b+8
 	zNoMove(n)=1: zNoJump(n)=1
-	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=1
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=2
 	If zBlowSeq(n) => a And zBlowSeq(n) < b Then
-		zani(n)=6:zf(n)=2
-		portBlow(n,0,26,32,40,0,5,40,15,mikePunchSnd)
+		zani(n)=10:zf(n)=3
+		portHit(n,5,40,15,mikePunchSnd):portLine(n,0,20,28):portLine(n,0,27,33)
 	EndIf
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=6:zf(n)=1
 	If zBlowSeq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0
@@ -350,7 +368,10 @@ End Function
 
 ;----------------------------- make thug's moves! -----------------------------------
 Function DoThug(n)
-;[android port] moves written for the port (empty in the 0.96 source). Sprites from gfx/34.
+;[android port] moves written for the port (empty in the 0.96 source). Sprites from gfx/34:
+;zblow1 = arm drawn back, zblow3 = arm stretched (the punch), zblow4 = turned for the second punch,
+;zblow2 = guard, zlowkick1 = knee, zlowkick2-3 = sweep. The first version showed zblow1/zblow2
+;(no arm in front) while it hit, and the punch picture during the "kick".
 zFace(n)=zBlowDir(n)
 zBlowEffect(n)=0
 
@@ -377,42 +398,88 @@ Case 2	;flying kick
 	If zBlowSeq(n) = a And gameSound Then PlaySound blowsnd
 	If zBlowSeq(n) > a And zBlowSeq(n) =< b Then
 		zani(n)=8:zf(n)=1
-		portBlow(n,0,34,14,24,0,6,60,15,kicksnd)
+		portHit(n,6,60,15,kicksnd):portLine(n,0,34,11):portLine(n,0,34,16):portLine(n,0,24,21)
 	EndIf
 	If zBlowSeq(n) > b Then zBlowSeq(n)=0:zBlow(n)=0:zBlowStill(n)=0
 	If zongnd(n)=1 And zBlowStill(n)=0 And zBlowSeq(n) > 2 Then zBlow(n)=0:zblowseq(n)=0
 
-Case 4,9	;sweep
-	a=6: b=a+6: c=b+10: d=c+6
+Case 8	;dodge roll
+	a=4: b=a+6: c=b+6: d=c+6: e=d+6: f=e+5
+	zheight(n)=zduckHeight(n)
 	zNoMove(n)=1: zNoJump(n)=1
-	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=9:zf(n)=1
+	If zBlowSeq(n) = a And gameSound Then PlaySound shotwallsnd
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=3:zf(n)=1
+	If zBlowSeq(n) => a And zBlowSeq(n) < b Then zani(n)=5:zf(n)=1
+	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=5:zf(n)=2
+	If zBlowSeq(n) => c And zBlowSeq(n) < d Then zani(n)=5:zf(n)=3
+	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=5:zf(n)=4
+	If zBlowSeq(n) => a And zBlowSeq(n) < e Then moveX(n,zBlowDir(n),3):zShield(n)=1
+	If zBlowSeq(n) => e Then zani(n)=3:zf(n)=1
+	If zBlowSeq(n) => f Then zBlowSeq(n)=0:zBlow(n)=0
+
+Case 4,9	;sweep
+	a=5: b=a+5: c=b+10: d=c+6
+	zNoMove(n)=1: zNoJump(n)=1
+	zheight(n)=zduckHeight(n)
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=3:zf(n)=1
 	If zBlowSeq(n) => a And zBlowSeq(n) < b Then zani(n)=9:zf(n)=2
+	If zBlowSeq(n) = b And gameSound Then PlaySound blowsnd
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then
 		zani(n)=9:zf(n)=3
-		portBlow(n,0,32,4,10,16,6,60,15,kicksnd)
+		portHit(n,6,60,15,kicksnd):portLine(n,0,32,2):portLine(n,0,27,6):portLine(n,0,20,11)
 	EndIf
 	If zBlowSeq(n) => c And zBlowSeq(n) < d Then zani(n)=9:zf(n)=2
 	If zBlowSeq(n) => d Then zBlowSeq(n)=0:zBlow(n)=0
 
-Case 5,7,10,14	;high kick
-	a=8: b=a+10: c=b+6
+Case 5	;jumping knee
+	a=5: b=a+12: c=b+8
 	zNoMove(n)=1: zNoJump(n)=1
-	dmg=6 : If zCurBlow(n)=14 Then dmg=14
-	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=4
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=3:zf(n)=1
+	If zBlowSeq(n) = a And gameSound Then PlaySound blowsnd
 	If zBlowSeq(n) => a And zBlowSeq(n) < b Then
-		zani(n)=6:zf(n)=3
-		portBlow(n,0,30,24,34,42,dmg,50,15,mikeKickSnd)
+		zani(n)=9:zf(n)=1:movex2(n,zBlowDir(n),1):movey(n,-4):zNoGrav(n)=1
+		portHit(n,7,60,12,kicksnd):portLine(n,0,14,24):portLine(n,0,14,31):portLine(n,0,12,40)
 	EndIf
-	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=6:zf(n)=4
-	If zBlowSeq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0:If zCurBlow(n)=14 Then zSuperBar(n)=0
+	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=4:zf(n)=1
+	If zBlowSeq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0
+
+Case 7,14	;one-two: punch, turn, punch
+	a=8: b=a+7: c=b+7: d=c+9: e=d+7
+	zNoMove(n)=1: zNoJump(n)=1
+	dmg=4 : If zCurBlow(n)=14 Then dmg=9
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=1
+	If (zBlowSeq(n) = a Or zBlowSeq(n) = c) And zBlowStill(n)=0 Then
+		remImune(n)
+		If gameSound Then PlaySound blowsnd
+	EndIf
+	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=6:zf(n)=4:movex2(n,zBlowDir(n),1)
+	If (zBlowSeq(n) => a And zBlowSeq(n) < b) Or (zBlowSeq(n) => c And zBlowSeq(n) < d) Then
+		zani(n)=6:zf(n)=3
+		portHit(n,dmg,12,8,mikePunchSnd):portLine(n,0,21,39):portLine(n,0,29,42)
+	EndIf
+	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=6:zf(n)=2
+	If zBlowSeq(n) => e Then zBlowSeq(n)=0:zBlow(n)=0:If zCurBlow(n)=14 Then zSuperBar(n)=0
+
+Case 10	;knee
+	a=7: b=a+10: c=b+6
+	zNoMove(n)=1: zNoJump(n)=1
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=4
+	If zBlowSeq(n) = a And gameSound Then PlaySound blowsnd
+	If zBlowSeq(n) => a And zBlowSeq(n) < b Then
+		zani(n)=9:zf(n)=1
+		portHit(n,6,50,15,mikeKickSnd):portLine(n,0,14,24):portLine(n,0,14,31):portLine(n,0,12,40)
+	EndIf
+	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=6:zf(n)=2
+	If zBlowSeq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0
 
 Default	;punch
 	a=8: b=a+8: c=b+6
 	zNoMove(n)=1: zNoJump(n)=1
-	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=2
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=1
+	If zBlowSeq(n) = a And gameSound Then PlaySound blowsnd
 	If zBlowSeq(n) => a And zBlowSeq(n) < b Then
-		zani(n)=6:zf(n)=1
-		portBlow(n,0,23,32,40,0,5,40,15,mikePunchSnd)
+		zani(n)=6:zf(n)=3
+		portHit(n,5,40,15,mikePunchSnd):portLine(n,0,21,39):portLine(n,0,29,42)
 	EndIf
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=6:zf(n)=2
 	If zBlowSeq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0
@@ -960,7 +1027,8 @@ End Function
 Function DoVenom(n)
 ;[android port] Venom (adventure stage 50) had no moves in the 0.96 source: after the first attack
 ;command it stayed frozen in the attack state and could never hurt the player. Moves written for
-;the port with the sprites in gfx/44: tongue lunge (long range), claw uppercut, web whip, air claw.
+;the port with the sprites in gfx/44: jaw lunge (long range), claw uppercut, web grab + slam, air claw.
+;Every hit line lies on the pixels of the arm / jaws of the frame that is shown.
 zFace(n)=zBlowDir(n)
 zBlowEffect(n)=0
 
@@ -981,18 +1049,37 @@ Case 0	;block
 	If blockKey(n)=0 And zBLocked(n)=0 Then zBlowSeq(n)=0:zBlow(n)=0
 
 Case 2	;air claw
-	a=6: b=34
+	a=5: b=a+4: c=b+12
 	zNoJump(n)=0: zJumping(n)=1
-	If zBlowSeq(n) => 1 And zBlowSeq(n) =< a Then zani(n)=4:zf(n)=1
-	If zBlowSeq(n) = a And gameSound Then PlaySound slashsnd
-	If zBlowSeq(n) > a And zBlowSeq(n) =< b Then
-		zani(n)=5:zf(n)=1
-		portBlow(n,0,38,15,30,45,8,60,15,slashsnd)
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=4:zf(n)=1
+	If zBlowSeq(n) => a And zBlowSeq(n) < b Then zani(n)=14:zf(n)=2
+	If zBlowSeq(n) = b And gameSound Then PlaySound slashsnd
+	If zBlowSeq(n) => b And zBlowSeq(n) < c Then
+		zani(n)=14:zf(n)=3
+		portHit(n,8,60,15,slashsnd):portLine(n,0,32,26):portLine(n,0,46,36):portLine(n,0,43,49)
 	EndIf
-	If zBlowSeq(n) > b Then zBlowSeq(n)=0:zBlow(n)=0:zBlowStill(n)=0
+	If zBlowSeq(n) => c Then zani(n)=4:zf(n)=1
+	If zBlowSeq(n) > c+14 Then zBlowSeq(n)=0:zBlow(n)=0:zBlowStill(n)=0
 	If zongnd(n)=1 And zBlowStill(n)=0 And zBlowSeq(n) > 2 Then zBlow(n)=0:zblowseq(n)=0
 
-Case 5,10,11	;claw uppercut
+Case 5	;rising claw
+	a=6: b=a+4: c=b+6: d=c+14: e=d+12
+	zNoMove(n)=1: zNoJump(n)=1
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=14:zf(n)=1
+	If zBlowSeq(n) => a And zBlowSeq(n) < b Then zani(n)=14:zf(n)=2
+	If zBlowSeq(n) = b And gameSound Then PlaySound slashsnd
+	If zBlowSeq(n) => b And zBlowSeq(n) < c Then
+		zani(n)=14:zf(n)=3
+		portHit(n,9,60,12,slashsnd):portLine(n,0,46,36):portLine(n,0,43,49):portLine(n,0,32,61)
+	EndIf
+	If zBlowSeq(n) => c And zBlowSeq(n) < d Then
+		zani(n)=7:zf(n)=1:movey(n,-4):zNoGrav(n)=1
+		portHit(n,9,60,12,slashsnd):portLine(n,0,20,49):portLine(n,0,21,60):portLine(n,0,16,73)
+	EndIf
+	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=4:zf(n)=1
+	If zBlowSeq(n) => e Then zBlowSeq(n)=0:zBlow(n)=0
+
+Case 10,11	;claw uppercut
 	a=6: b=a+6: c=b+10: d=c+6: e=d+8
 	zNoMove(n)=1: zNoJump(n)=1
 	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=14:zf(n)=1
@@ -1000,31 +1087,81 @@ Case 5,10,11	;claw uppercut
 	If zBlowSeq(n) = b And gameSound Then PlaySound slashsnd
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then
 		zani(n)=14:zf(n)=3
-		portBlow(n,0,44,30,45,60,9,60,15,slashsnd)
+		portHit(n,9,60,15,slashsnd):portLine(n,0,46,36):portLine(n,0,43,49):portLine(n,0,32,61)
 	EndIf
 	If zBlowSeq(n) => c And zBlowSeq(n) < d Then zani(n)=14:zf(n)=4
 	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=14:zf(n)=5
 	If zBlowSeq(n) => e Then zBlowSeq(n)=0:zBlow(n)=0
 
-Case 15	;web whip
-	a=8: b=a+8: c=b+8: d=c+8: e=d+8
+Case 15	;web grab and slam: the caught player follows the hand of every frame
+	a=9			;zgrab5: reaches out
+	b=a+12		;zgrab1: web hand stretched, catches during the first 5 frames
+	c=b+12		;zgrab1: holds the victim
+	d=c+9		;zgrab2: lifts it
+	e=d+9		;zgrab3: over the head
+	f=e+18		;zgrab4: slam on the floor in front
+	g=f+10		;zgrab5: gets up
 	zNoMove(n)=1: zNoJump(n)=1
-	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=15:zf(n)=1
+	If zBlowSeq(n) = 1 Then zGrabs(n)=0:zGrabsThis(n)=0
+	If zFace(n)=2 Then dir=4:dir2=2:s1=1 Else dir=2:dir2=4:s1=-1
+
+	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=15:zf(n)=5
 	If zBlowSeq(n) = a And gameSound Then PlaySound blowsnd
 	If zBlowSeq(n) => a And zBlowSeq(n) < b Then
-		zani(n)=15:zf(n)=2
-		portBlow(n,0,48,30,42,55,7,50,15,ddHitSnd)
+		zani(n)=15:zf(n)=1
+		If zBlowSeq(n) < a+5 Then
+			grabbing(n,zx(n),zy(n)-14,66,24)
+			If zGrabs(n)=1 Then
+				zBlowSeq(n)=b
+				If gameSound Then PlaySound ddHitSnd
+			EndIf
+		EndIf
+		If zBlowSeq(n) = b-1 Then zBlowSeq(n)=f	;caught nobody
 	EndIf
-	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=15:zf(n)=3
-	If zBlowSeq(n) => c And zBlowSeq(n) < d Then
-		zani(n)=15:zf(n)=4
-		portBlow(n,0,62,4,12,20,7,50,15,ddHitSnd)
-	EndIf
-	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=15:zf(n)=5
-	If zBlowSeq(n) => e Then zBlowSeq(n)=0:zBlow(n)=0
 
-Default	;tongue lunge (1, 4, 7, 9 and the super move 14)
-	a=10: b=a+6: c=b+6: d=c+10: e=d+8: f=e+10
+	en=zGrabsThis(n)
+	If zBlowSeq(n) => b And zBlowSeq(n) < e Then
+		If en=0 Or zon(en)=0 Then
+			zBlowSeq(n)=f
+		Else
+			If zBlowSeq(n) < c Then
+				zani(n)=15:zf(n)=1 : gx=52 : gy=0 : ga=1
+			ElseIf zBlowSeq(n) < d Then
+				zani(n)=15:zf(n)=2 : gx=44 : gy=46 : ga=3
+			Else
+				zani(n)=15:zf(n)=3 : gx=-20 : gy=44 : ga=6
+			EndIf
+			zoldx(en)=zx(n)
+			zx(en)=zx(n)+gx*s1 : zy(en)=zy(n)-gy
+			zGrabbed(en)=1:zGrabbedBy(en)=n
+			zHit(en)=1:zHitSeq(en)=0:zFallTime(en)=40
+			zFace(en)=dir:zani(en)=2:zf(en)=ga
+			checkZvsWall(en,1)
+		EndIf
+	EndIf
+
+	If zBlowSeq(n) = e And en > 0 Then	;the slam
+		zani(n)=15:zf(n)=4
+		zoldx(en)=zx(n)
+		zx(en)=zx(n)+54*s1 : zy(en)=zy(n)
+		checkZvsWall(en,1)
+		zHitModeTaken(en)=2:zHit(en)=1:zHitSeq(en)=16:zBouncedGnd(en)=0	;16 = lies on the floor
+		zFallSpeed(en)=4:zUpFallSpeed(en)=5:zFallTime(en)=62:zHitHold(en)=28
+		zFace(en)=dir:zFallDir(en)=dir2:zani(en)=2:zf(en)=0
+		zDamage(en)=zDamage(en)+16 : zLife(en)=zLife(en)-16
+		zGrabs(n)=0:zGrabsThis(n)=0:zGrabbed(en)=0:zGrabbedBy(en)=0
+		quake=1:quakeSeq=0
+		makechunk(n,zx(en),zy(en)-4,2,5)
+		makechunk(n,zx(en)-12,zy(en),2,16)
+		makechunk(n,zx(en)+12,zy(en),2,16)
+		If gameSound Then PlaySound smashSnd
+	EndIf
+	If zBlowSeq(n) => e And zBlowSeq(n) < f Then zani(n)=15:zf(n)=4
+	If zBlowSeq(n) => f And zBlowSeq(n) < g Then zani(n)=15:zf(n)=5
+	If zBlowSeq(n) => g Then zBlowSeq(n)=0:zBlow(n)=0
+
+Default	;jaw lunge (1, 4, 7, 9 and the super move 14)
+	a=10: b=a+6: c=b+6: d=c+10: e=d+8: f=e+6: g=f+6
 	zNoMove(n)=1: zNoJump(n)=1
 	dmg=8
 	If zCurBlow(n)=7 Or zCurBlow(n)=9 Then dmg=10
@@ -1034,17 +1171,34 @@ Default	;tongue lunge (1, 4, 7, 9 and the super move 14)
 	If zBlowSeq(n) = b And gameSound Then PlaySound slashsnd
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then
 		zani(n)=6:zf(n)=3
-		portBlow(n,10,80,18,28,38,dmg,70,15,smashSnd)
+		portHit(n,dmg,70,15,smashSnd):portLine(n,10,67,18):portLine(n,10,72,30):portLine(n,10,78,44)
 	EndIf
 	If zBlowSeq(n) => c And zBlowSeq(n) < d Then
 		zani(n)=6:zf(n)=4
-		portBlow(n,10,100,14,22,30,dmg,70,15,smashSnd)
+		portHit(n,dmg,70,15,smashSnd):portLine(n,10,96,24):portLine(n,10,101,31):portLine(n,10,94,40)
 	EndIf
 	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=6:zf(n)=5
-	If zBlowSeq(n) => e And zBlowSeq(n) < f Then zani(n)=6:zf(n)=7
-	If zBlowSeq(n) => f Then zBlowSeq(n)=0:zBlow(n)=0:If zCurBlow(n)=14 Then zSuperBar(n)=0
+	If zBlowSeq(n) => e And zBlowSeq(n) < f Then zani(n)=6:zf(n)=6
+	If zBlowSeq(n) => f And zBlowSeq(n) < g Then zani(n)=6:zf(n)=7
+	If zBlowSeq(n) => g Then zBlowSeq(n)=0:zBlow(n)=0:If zCurBlow(n)=14 Then zSuperBar(n)=0
 End Select
 
+End Function
+
+;[android port] like portBlow, but every hit line has its own reach, so it can follow the drawn arm
+Function portHit(n,damage,impact,still,snd)
+	zblowPamount(n)=0
+	zHitMode(n)=0:zBlowHold(n)=8
+	zBlowDamage(n)=damage:zBLowEffect(n)=1:zBlowImpact(n)=impact
+	zBlowStillTime(n)=still:zBlowBlockTime(n)=still+5
+	zBlowSound(n)=snd
+End Function
+
+;x = start offset from the centre, w = length, y = height above the feet
+Function portLine(n,x,w,y)
+	k=zblowPamount(n)+1
+	zblowPamount(n)=k
+	xblow(n,k)=x:yblow(n,k)=y:wblow(n,k)=w:hblow(n,k)=1
 End Function
 
 ;[android port] sets up to three 1-pixel hit lines in front of the character for this frame:

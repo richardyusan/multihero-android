@@ -284,6 +284,12 @@ void bb_netsetserver(int i) { if (net()) net()->chooseServer(i - 1); }
 // ------------------------------------------------------------------ hero / stage choice
 int bb_netherosupported() { return net() && net()->supportsHeroes() ? 1 : 0; }
 void bb_netsethero(int hero) { if (net()) net()->setHero(hero); }
+int bb_netallextended() {
+  auto n = net();
+  if (!n || !n->supportsHeroes() || n->members.empty()) return 0;
+  for (auto &m : n->members) if (!m.me && !m.bot && !m.ext) return 0;
+  return n->supportsExtended() ? 1 : 0;
+}
 int bb_netmyhero() { return net() ? net()->myHero : 0; }
 int bb_netmemberhero(int i) { auto m = mem(i); return m ? m->hero : 0; }
 void bb_netsetmap(int map) { if (net() && net()->isHost()) net()->setMap(map); }

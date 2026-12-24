@@ -226,6 +226,26 @@ Case 10: ;Richter Belmont
 	zJumpSnd(n)=shotwallsnd
 
 
+Case 11: ;Bayu  [android port]
+	zBlowDist(n,1)=40
+	zBlowDist(n,2)=36
+	zBlowDist(n,4)=36
+	zBlowDist(n,5)=30
+	zBlowDist(n,7)=300
+	zBlowDist(n,9)=110	:dangerMove9(n)=1
+	zBlowDist(n,10)=28
+	zBlowDist(n,11)=80
+	zBlowDist(n,14)=90
+	zxHand(n,0)=10 :zyHand(n,0)=24
+	zxHand(n,1)=10 :zyHand(n,1)=24
+	zxHand(n,2)=10 :zyHand(n,2)=24
+	zxHand(n,3)=10 :zyHand(n,3)=24
+	zDtopSpeed(n)=2.4
+	zTopSpeed(n)=zDtopSpeed(n)
+	zjumplimit(n)=22
+	zRollOnImpact(n)=1
+	zJumpSnd(n)=shotwallsnd
+
 Case 30: ;Pig  [android port] reach matches the bite written in DoPig (was 60-80: it bit thin air)
 	zBlowDist(n,1)=28
 	zBlowDist(n,2)=28
@@ -275,27 +295,27 @@ Case 32: ;Foot Clan
 	zNoAirSpecial(n)=1
 
 Case 33: ;Shredder
-	zBlowDist(n,1)=50
+	zBlowDist(n,1)=36
 	zBlowDist(n,2)=50
-	zBlowDist(n,4)=50
-	zBlowDist(n,5)=50
+	zBlowDist(n,4)=40
+	zBlowDist(n,5)=30
 	zBlowDist(n,7)=85	;[android port] blade dash reach (was 110)
 	zBlowDist(n,9)=85	:dangerMove9(n)=0
-	zBlowDist(n,10)=50
-	zBlowDist(n,11)=50
+	zBlowDist(n,10)=30
+	zBlowDist(n,11)=40
 	zBlowDist(n,14)=85
 	zDontPickItem(n)=1
 
 Case 34: ;Thug
-	zBlowDist(n,1)=40
+	zBlowDist(n,1)=38
 	zBlowDist(n,2)=60
 	zBlowDist(n,4)=40
-	zBlowDist(n,5)=40
-	zBlowDist(n,7)=40
+	zBlowDist(n,5)=24
+	zBlowDist(n,7)=38
 	zBlowDist(n,9)=40	:dangerMove9(n)=0
-	zBlowDist(n,10)=40
-	zBlowDist(n,11)=40
-	zBlowDist(n,14)=40
+	zBlowDist(n,10)=24
+	zBlowDist(n,11)=38
+	zBlowDist(n,14)=38
 	zDontPickItem(n)=1
 	zNoAirSpecial(n)=1
 	zRollOnImpact(n)=1
@@ -589,6 +609,7 @@ Case 52: ;punching bag
 
 End Select
 
+If n < 5 And curGuy(n) > 29 Then portTuneEnemy(n)	;[android port] an enemy played by a person / VS CPU
 
 End Function
 ;-----------shotData--------------------------------------------
@@ -826,6 +847,26 @@ Case 15	;ryu hayabusa ninja star
 	shotPic_(n,2)=shotImage(13)
 	shotFramesAmount(n)=2
 	shotFrameTime(n)=2
+	shotSound(n)=slashSnd
+
+Case 60	;[android port] bayu's wind disc
+	shotspeed(n)=4
+	shotsize(n)=16
+	shotheight(n)=16
+	shotSide(n)=9
+	shotdamage(n)=6
+	shotHitXspeed(n)=3
+	shotHitYspeed(n)=2
+	shotFallTime(n)=30
+	shotDuration(n)=200
+	shotMaxSpeed(n)=shotSpeed(n)
+	shotChunkType(n)=5
+	shotPic(n,1)=shotImage(39)
+	shotPic_(n,1)=shotImage(39)
+	shotPic(n,2)=shotImage(40)
+	shotPic_(n,2)=shotImage(40)
+	shotFramesAmount(n)=2
+	shotFrameTime(n)=3
 	shotSound(n)=slashSnd
 
 Case 16	;ninja star Uturn boomerang effect
@@ -2474,10 +2515,12 @@ zpic_(n,15,12)=LoadImage(gfxdir$ + "zgrab12_.bmp")
 ;add character (stuff the must be loaded the first time, such as sounds. Don't worry about the pics)
 
 If n=44 Then    ;Venom
-	For i=0 To 7
-	 zpic(n,2,i)=zpic(n,1,0)
-	 zpic_(n,2,i)=zpic_(n,1,0)
+	For i=1 To 7	;[android port] knocked back = air sprite, on the floor = duck (was: standing)
+	 zpic(n,2,i)=zpic(n,4,1)
+	 zpic_(n,2,i)=zpic_(n,4,1)
 	Next
+	zpic(n,2,0)=zpic(n,3,1)
+	zpic_(n,2,0)=zpic_(n,3,1)
 	For i=2 To 4
 	 zpic(n,5,i)=zpic(n,5,1)
 	 zpic_(n,5,i)=zpic_(n,5,1)
@@ -2569,7 +2612,7 @@ If n=7 Then ;Batman
 	If CapeSnd=0 Then CapeSnd=LoadSound(soundsdir$ + "cape.wav")
 EndIf
 
-If n=6 Or n=51 Then
+If n=6 Or n=51 Or n=11 Then
     If swordSnd=0 Then swordSnd=LoadSound(soundsdir$ + "sword.wav")
 	If hayabusaSnd=0 Then hayabusaSnd=LoadSound(soundsdir$ + "hayabusa.wav")
 EndIf

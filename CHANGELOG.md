@@ -6,6 +6,25 @@
 - New screenshots: menu, Adventure, character select, VS, controls, cheats page, unlock, online lobby, room and an
   online match (Android vs a web player on Server 3).
 
+## 1.9.0 – 2026-12-24
+- **Touch controls for small phones** (for example Xiaomi 14): the D-pad is now four big separate keys (UP, DOWN, LEFT,
+  RIGHT) with wider zones for the main directions, and touches anywhere on the lower left panel count. The eight action
+  buttons stand in two columns on the right (ATTACK / JUMP / SPECIAL / BLOCK radius 51, the others 43, were 48 and 36).
+- **Credits screen** (it was empty in the 0.96 source): original game (C) MHman, port by richardyusan with the GitHub
+  links, third-party characters, software used. Also shown after the last adventure stage.
+- **Last boss (Venom, stage 50)**: the web grab is a real grab now. The caught player follows the hand (held, lifted, over
+  the head, slammed on the floor). Before, the slam sprites played without holding anybody. The hit lines of the jaw
+  lunge, claw uppercut and air claw lie on the drawn arm / jaws.
+- **Thug (yellow vest)**: the punch shows the stretched arm when it hits (it showed the arm drawn back), the "kick" that
+  used the punch picture became a one-two punch, plus knee, jumping knee and dodge roll. **Shredder**: claw attacks and
+  hit lines match the sprites.
+- **Enemy fighters on/off** (Options > use enemies, CHEATS, or the ENEMIES button on the main menu): play as 12 enemies in
+  Adventure, VS and online. Online, everybody in the room needs 1.9; otherwise the ten classic fighters are offered.
+- **New fighter: BAYU**, an original pencak silat wind fighter (character 11, always open): `src/bayu.bb`, sprites drawn by
+  `tools/mkbayu.py` into `port_assets/`.
+- CPU players in VS are picked from all open fighters.
+- versionCode 10, versionName 0.96-android1.9.
+
 ## 1.8.0 – 2026-11-04
 - **MULTIPLAYER ONLINE now opens the online servers** (Cloudflare Worker, the same rooms as the web version): 4 servers
   (Asia Tenggara, Asia Timur, US, Eropa) with ping and players online, 3 public rooms per server, private rooms with a

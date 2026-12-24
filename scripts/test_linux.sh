@@ -19,7 +19,7 @@ if [ ! -f "$GAME_DIR/maps.dat" ]; then
   echo "no game data in '$GAME_DIR' - skipping the run (see game/README.md)"
   exit 0
 fi
-python3 "$HERE/tools/prep_assets.py" "$GAME_DIR" "$HERE/build/assets" "$HERE/config"
+python3 "$HERE/tools/prep_assets.py" "$GAME_DIR" "$HERE/build/assets" "$HERE/config" "$HERE/port_assets"
 rm -rf "$HERE/build/shots" "$HERE/build/testdata"; mkdir -p "$HERE/build/shots"
 cat > "$HERE/build/smoke.txt" <<'S'
 60 shot

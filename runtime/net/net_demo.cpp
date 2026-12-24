@@ -103,6 +103,7 @@ class NetDemo : public NetBackend {
   // bots are CPU players in a match, nobody receives game data
   void sendGame(const std::string &) override {}
   bool supportsHeroes() const override { return true; }
+  bool supportsExtended() const override { return true; }
 
  private:
   std::mt19937 rng_;

@@ -588,6 +588,31 @@ int bb_loadimage(const BStr &path) {
 }
 int bb_createimage(int w, int h, int frames) { return new_image(w, h, frames); }
 // [port] new image = frame 0 of "src" scaled to w x h (box filter, for small thumbnails)
+// sprite (black = transparent) shrunk to fit w x h; a pixel stays when half of its source is opaque
+int bb_portfitimage(int src, int w, int h) {
+  Image *si = img(src);
+  if (!si || w <= 0 || h <= 0) return 0;
+  double k = std::min(1.0, std::min((double)w / si->w, (double)h / si->h));
+  int dw = std::max(1, (int)(si->w * k)), dh = std::max(1, (int)(si->h * k));
+  int id = new_image(dw, dh, 1);
+  Image *di = img(id);
+  si = img(src);   // new_image may have moved the table
+  const uint32_t *sp = si->frame(0);
+  for (int y = 0; y < dh; y++)
+    for (int x = 0; x < dw; x++) {
+      int x0 = x * si->w / dw, x1 = std::max(x0 + 1, (x + 1) * si->w / dw);
+      int y0 = y * si->h / dh, y1 = std::max(y0 + 1, (y + 1) * si->h / dh);
+      unsigned r = 0, g = 0, b = 0, n = 0, all = 0;
+      for (int yy = y0; yy < y1; yy++)
+        for (int xx = x0; xx < x1; xx++) {
+          uint32_t c = sp[(size_t)yy * si->w + xx] & 0xffffff;
+          all++;
+          if (c) { r += c >> 16; g += (c >> 8) & 255; b += c & 255; n++; }
+        }
+      di->px[(size_t)y * dw + x] = n * 2 >= all ? ((r / n) << 16 | (g / n) << 8 | (b / n)) : 0;
+    }
+  return id;
+}
 int bb_portresizeimage(int src, int w, int h) {
   Image *si = img(src);
   if (!si || w <= 0 || h <= 0) return 0;
@@ -1190,7 +1215,7 @@ static int g_dpad_touch = -999;
 static float g_dpad_cx, g_dpad_cy, g_dpad_r;
 static int g_dpad_dir[4];                  // up, down, left, right
 static int g_unlock_btn = -1;
-static int g_cheat_btn[2] = {-1, -1};
+static int g_cheat_btn[3] = {-1, -1, -1};
 
 // --- which menu screen the game shows (PortScreen), the unlock macro and toast messages
 static int g_frame_no = 0;
@@ -1253,33 +1278,36 @@ static void layout_screen() {
   float side = (float)g_game_x;
   float H = (float)g_scr_h, W = (float)g_scr_w;
 
-  // D-pad, bottom left
-  g_dpad_r = 108;
-  g_dpad_cx = std::max(side / 2, g_dpad_r + 12);
-  g_dpad_cy = H - g_dpad_r - 12;
+  // Sizes are in the 480-pixel-high composite. On a small phone such as a Xiaomi 14 (landscape,
+  // 66 mm high) 100 of these pixels are about 14 mm: every button must be at least a thumb wide.
+  // D-pad, bottom left: four separate keys, a bit above the corner where the thumb rests
+  g_dpad_r = 114;
+  g_dpad_cx = std::max(side / 2, g_dpad_r + 4);
+  g_dpad_cy = H - g_dpad_r - 14;
 
-  // action buttons, bottom right: ATTACK / JUMP / SPECIAL / BLOCK diamond + THROW
-  // sizes are in the 480-pixel-high composite (x2.25 on a 1080p phone): main buttons 96 px wide
-  float br = 48, d = br * 1.5f, sr = 36;
-  float cx = W - std::max(side / 2, d + br + 12), cy = H - d - br - 10;
+  // action buttons, right side: two columns, so no button is squeezed between others.
+  // Bottom to top: ATTACK JUMP / SPECIAL BLOCK / JUTSU THROW / DN+SP UP+SP
+  float br = 51, sr = 43;
+  float xr = W - std::max(br + 6, side / 4 + 1), xl = xr - 2 * br - 3;
+  float y1 = H - br - 8, y2 = y1 - 2 * br - 3, y3 = y2 - br - sr - 3, y4 = y3 - 2 * sr - 2;
   auto act = [&](int vb, float x, float y, float r, const char *lab, const char *const *ic, uint32_t col) {
     VButton b{};
     b.kind = VBK_ACTION; b.vb = vb; b.x = x; b.y = y; b.r = r;
     b.label = lab; b.icon = ic; b.color = col; b.visible = true;
     g_vbuttons.push_back(b);
   };
-  act(VB_SHOT, cx, cy + d, br, "ATTACK", ICON_FIST, 0xe03c3c);
-  act(VB_JUMP, cx + d, cy, br, "JUMP", ICON_JUMP, 0x34b050);
-  act(VB_SPECIAL, cx - d, cy, br, "SPECIAL", ICON_BOLT, 0x3c64e0);
-  act(VB_BLOCK, cx, cy - d, br, "BLOCK", ICON_SHIELD, 0xe0a828);
-  act(VB_GRAB, cx + d + 6, cy - d - 34, sr, "THROW", ICON_THROW, 0x9c50d0);
+  act(VB_SHOT, xl, y1, br, "ATTACK", ICON_FIST, 0xe03c3c);
+  act(VB_JUMP, xr, y1, br, "JUMP", ICON_JUMP, 0x34b050);
+  act(VB_SPECIAL, xl, y2, br, "SPECIAL", ICON_BOLT, 0x3c64e0);
+  act(VB_BLOCK, xr, y2, br, "BLOCK", ICON_SHIELD, 0xe0a828);
   // JUTSU = hold BLOCK + press SPECIAL (the game's super move, superKey in mh.bb)
-  act(VB_BLOCK, cx - d - 6, cy - d - 34, sr, "JUTSU", ICON_JUTSU, 0xe0602c);
+  act(VB_BLOCK, xl, y3, sr, "JUTSU", ICON_JUTSU, 0xe0602c);
   g_vbuttons.back().kind = VBK_COMBO;
-  // UP+SP above THROW, DN+SP above JUTSU: the game's "up + special" / "down + special" moves
-  act(VB_UP, cx + d + 6, cy - d - 34 - 2 * sr - 10, sr, "UP+SP", ICON_UPSP, 0x2c8ce0);
+  act(VB_GRAB, xr, y3, sr, "THROW", ICON_THROW, 0x9c50d0);
+  // the game's "down + special" / "up + special" moves
+  act(VB_DOWN, xl, y4, sr, "DN+SP", ICON_DNSP, 0x2cb0a8);
   g_vbuttons.back().kind = VBK_COMBO;
-  act(VB_DOWN, cx - d - 6, cy - d - 34 - 2 * sr - 10, sr, "DN+SP", ICON_DNSP, 0x2cb0a8);
+  act(VB_UP, xr, y4, sr, "UP+SP", ICON_UPSP, 0x2c8ce0);
   g_vbuttons.back().kind = VBK_COMBO;
 
   // pills at the top: ESC (left), OK (right), UNLOCK ALL (left, main menu only)
@@ -1300,6 +1328,8 @@ static void layout_screen() {
   pill(VBK_CHEAT, 1, 12, 104, std::max(pw, 150.0f), 36, "INF HEALTH", ICON_HEART, 0x5a5f78);
   g_cheat_btn[1] = (int)g_vbuttons.size();
   pill(VBK_CHEAT, 2, 12, 150, std::max(pw, 150.0f), 36, "INF JUTSU", ICON_JUTSU, 0x5a5f78);
+  g_cheat_btn[2] = (int)g_vbuttons.size();
+  pill(VBK_CHEAT, 3, 12, 196, std::max(pw, 150.0f), 36, "ENEMIES", ICON_FIST, 0x5a5f78);
 }
 
 static void key_for_vb(int vb, bool down);
@@ -1380,22 +1410,22 @@ static void combo_tick() {
 }
 
 // ---- adventure cheats (main menu pills), saved in the data folder
-static int g_cheat[3];
+static int g_cheat[4];      // 1 infinite health, 2 infinite jutsu, 3 enemy fighters
 static bool g_cheat_loaded = false;
 static void cheats_load() {
   if (g_cheat_loaded) return;
   g_cheat_loaded = true;
   FILE *f = fopen((plat_data_dir() + "port_cheats.cfg").c_str(), "r");
-  if (f) { if (fscanf(f, "%d %d", &g_cheat[1], &g_cheat[2]) != 2) g_cheat[1] = g_cheat[2] = 0; fclose(f); }
+  if (f) { if (fscanf(f, "%d %d %d", &g_cheat[1], &g_cheat[2], &g_cheat[3]) < 2) g_cheat[1] = g_cheat[2] = 0; fclose(f); }
 }
 static void cheats_save() {
   FILE *f = fopen((plat_data_dir() + "port_cheats.cfg").c_str(), "w");
-  if (f) { fprintf(f, "%d %d\n", g_cheat[1], g_cheat[2]); fclose(f); }
+  if (f) { fprintf(f, "%d %d %d\n", g_cheat[1], g_cheat[2], g_cheat[3]); fclose(f); }
 }
-int bb_portcheat(int id) { cheats_load(); return (id == 1 || id == 2) ? g_cheat[id] : 0; }
+int bb_portcheat(int id) { cheats_load(); return (id >= 1 && id <= 3) ? g_cheat[id] : 0; }
 void bb_portsetcheat(int id, int on) {
   cheats_load();
-  if (id != 1 && id != 2) return;
+  if (id < 1 || id > 3) return;
   g_cheat[id] = on ? 1 : 0;
   cheats_save();
 }
@@ -1403,6 +1433,7 @@ static void toggle_cheat(int id) {
   cheats_load();
   g_cheat[id] = !g_cheat[id];
   cheats_save();
+  if (id == 3) { toast(g_cheat[3] ? "ENEMY FIGHTERS ON" : "ENEMY FIGHTERS OFF"); return; }
   const char *what = id == 1 ? "INFINITE HEALTH" : "INFINITE JUTSU";
   toast(std::string(what) + (g_cheat[id] ? " ON (ADVENTURE)" : " OFF"));
 }
@@ -1418,13 +1449,16 @@ static void update_dpad(float x, float y, bool active) {
   int nd[4] = {0, 0, 0, 0};
   if (active) {
     float dx = x - g_dpad_cx, dy = y - g_dpad_cy;
-    float dead = g_dpad_r * 0.22f;
+    float dead = g_dpad_r * 0.16f;
     if (dx * dx + dy * dy > dead * dead) {
       float ang = atan2f(dy, dx) * 57.2958f;    // 0 = right, 90 = down
-      if (ang > -67.5f && ang < 67.5f) nd[3] = 1;
-      if (ang > 112.5f || ang < -112.5f) nd[2] = 1;
-      if (ang > 22.5f && ang < 157.5f) nd[1] = 1;
-      if (ang < -22.5f && ang > -157.5f) nd[0] = 1;
+      // 56 degrees for each key, 34 for the diagonals between them: a thumb that lands a little
+      // beside UP or DOWN does not walk sideways by accident
+      const float d = 28.0f;
+      if (ang > -90 + d && ang < 90 - d) nd[3] = 1;
+      if (ang > 90 + d || ang < -90 - d) nd[2] = 1;
+      if (ang > d && ang < 180 - d) nd[1] = 1;
+      if (ang < -d && ang > -180 + d) nd[0] = 1;
     }
   }
   static const int vbmap[4] = {VB_UP, VB_DOWN, VB_LEFT, VB_RIGHT};
@@ -1482,7 +1516,9 @@ void rt_touch(int id, float nx, float ny, int action) {
         return;
       }
       float dx = x - g_dpad_cx, dy = y - g_dpad_cy;
-      if (!hide_fight_controls() && dx * dx + dy * dy <= g_dpad_r * g_dpad_r * 1.6f && g_dpad_touch == -999) {
+      if (!hide_fight_controls() && g_dpad_touch == -999 &&
+          (dx * dx + dy * dy <= g_dpad_r * g_dpad_r * 1.3f ||            // the pad and a margin, or anywhere
+           (x < g_game_x && y > g_dpad_cy - g_dpad_r * 1.35f))) {
         g_dpad_touch = id;
         g_touch_owner[id] = -2;
         update_dpad(x, y, true);
@@ -1669,25 +1705,28 @@ static void triangle(float cx, float cy, float size, int dir, uint32_t c, int al
 
 static void draw_dpad() {
   float cx = g_dpad_cx, cy = g_dpad_cy, R = g_dpad_r;
-  bool faint = over_game(cx - R, cx + R);
-  int a = faint ? 150 : 225;
-  disc(cx, cy, R, 0x2a2e40, 0x14161f, a * 3 / 4);
-  ring(cx, cy, R, 3, 0x6a7090, a);
-  float arm = R * 0.36f, len = R * 0.80f;
-  // cross
-  rrect(cx - arm, cy - len, arm * 2, len * 2, 10, 0x4a4f66, 0x2c3042, a);
-  rrect(cx - len, cy - arm, len * 2, arm * 2, 10, 0x4a4f66, 0x2c3042, a);
-  disc(cx, cy, arm * 0.7f, 0x23263a, 0x34384e, a);
+  bool faint = over_game(cx - R, cx + R) && g_game_x < 150;
+  int a = faint ? 150 : 235;
+  disc(cx, cy, R + 3, 0x2a2e40, 0x14161f, a / 2);
+  // four big keys (74 x 70), lit while pressed
+  const float hw = R * 0.33f, in = R * 0.36f, len = R - in;
+  static const char *const names[4] = {"UP", "DOWN", "LEFT", "RIGHT"};
   const float ax[4] = {0, 0, -1, 1}, ay[4] = {-1, 1, 0, 0};
   for (int i = 0; i < 4; i++) {
-    float px = cx + ax[i] * len * 0.62f, py = cy + ay[i] * len * 0.62f;
-    if (g_dpad_dir[i]) disc(px, py, arm * 0.95f, 0xffe27a, 0xd8a020, 230);
-    triangle(px, py, arm * 0.75f, i, g_dpad_dir[i] ? 0x3a2a00 : 0xe8ecff, a);
+    float mx = cx + ax[i] * (in + len / 2), my = cy + ay[i] * (in + len / 2);
+    float w = i < 2 ? hw * 2 : len, h = i < 2 ? len : hw * 2;
+    bool on = g_dpad_dir[i] != 0;
+    rrect(mx - w / 2 + 2, my - h / 2 + 4, w, h, 14, 0x000000, 0x000000, a / 3);
+    rrect(mx - w / 2 - 2, my - h / 2 - 2, w + 4, h + 4, 16, on ? 0xfff0b0 : 0x8088ac, on ? 0xc08818 : 0x3c4260, a);
+    rrect(mx - w / 2, my - h / 2, w, h, 14, on ? 0xffe27a : 0x5a607c, on ? 0xd8a020 : 0x343a52, a);
+    triangle(mx, my - 8, 24, i, on ? 0x3a2a00 : 0xf2f4ff, a);
+    text_center(mx, (int)(my + (i == 0 ? 10 : 13)), names[i], on ? 0x3a2a00 : 0xc8cee8, a);
   }
+  disc(cx, cy, R * 0.24f, 0x3a3f58, 0x23263a, a);
 }
 
 static void draw_action(const VButton &b) {
-  bool faint = over_game(b.x - b.r, b.x + b.r);
+  bool faint = b.x - b.r * 0.6f < g_game_x + g_gfx_w;     // mostly on the picture (16:9, 4:3 screens)
   int a = faint ? 170 : 240;
   float r = b.down ? b.r * 0.93f : b.r;
   uint32_t base = b.down ? shade(b.color, 1.35f) : b.color;
@@ -1767,7 +1806,7 @@ static void present_frame() {
       u.visible = on_main_menu();
       if (!u.visible && u.down) u.down = false;
     }
-    for (int ci = 0; ci < 2; ci++)
+    for (int ci = 0; ci < 3; ci++)
       if (g_cheat_btn[ci] >= 0) {
         VButton &c = g_vbuttons[g_cheat_btn[ci]];
         c.visible = on_main_menu();
@@ -1783,7 +1822,8 @@ static void present_frame() {
         VButton c = b;
         bool on = g_cheat[b.scancode] != 0;
         c.color = on ? 0x2f8a4a : 0x5a5f78;
-        c.label = b.scancode == 1 ? (on ? "HEALTH: ON" : "HEALTH: OFF") : (on ? "JUTSU: ON" : "JUTSU: OFF");
+        c.label = b.scancode == 1 ? (on ? "HEALTH: ON" : "HEALTH: OFF")
+                : b.scancode == 2 ? (on ? "JUTSU: ON" : "JUTSU: OFF") : (on ? "ENEMIES: ON" : "ENEMIES: OFF");
         draw_pill(c, false);
         continue;
       }

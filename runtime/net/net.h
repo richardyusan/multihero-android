@@ -45,7 +45,8 @@ struct NetMember {
   bool me = false;
   bool bot = false;        // simulated player (demo backend): played by the CPU in a match
   int ping = -1;
-  int hero = 0;            // chosen character (1..10), 0 = not chosen / not supported
+  int hero = 0;            // chosen character, 0 = not chosen / not supported
+  bool ext = false;        // this player's version knows the fighters above 10 (1.9+)
 };
 
 struct NetConfig {
@@ -88,6 +89,7 @@ class NetBackend {
   virtual void sendGame(const std::string &data) = 0;      // to everybody else in the room
   // optional: character choice (member attribute) and stage choice (host, room attribute)
   virtual bool supportsHeroes() const { return false; }
+  virtual bool supportsExtended() const { return false; }   // tells the others about fighters above 10
   virtual void setHero(int hero) { myHero = hero; for (auto &m : members) if (m.me) m.hero = hero; }
   virtual void setMap(int map) { matchMap = map; }
   virtual void setLives(int lives) { matchLives = lives; }

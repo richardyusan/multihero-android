@@ -11,7 +11,7 @@
 //   server -> client: {t:welcome,id,slot,host,players[]} {t:join,id,slot} {t:leave,id,slot}
 //                     {t:host,id} {t:start,seed,players[]} {t:msg,from,slot,d} and "pong"
 //   client -> server: {t:ready} (only when the match really starts) and "ping"
-//   relayed (d):      {k:hi,n,h,r,p}  name, hero, ready (lobby), ping   - everybody, on change
+//   relayed (d):      {k:hi,n,h,r,p,x}  name, hero, ready (lobby), ping, x:1 = knows the fighters above 10 (1.9+)
 //                     {k:room,m,l}    stage, lives                       - host
 //                     {k:go,m,l}      host pressed START: send fin + {t:ready}
 //                     {k:fin,h}       my final character, sent just before {t:ready}
@@ -87,7 +87,7 @@ EM_JS(void, js_ws_open, (const char *url), {
       if (d.k === 'g' && Array.isArray(d.a)) {
         for (var i = 0; i < d.a.length; i++) N.q.push('G\t' + f + '\t' + clean(d.a[i]));
       }
-      else if (d.k === 'hi') N.q.push(['I', f, clean(d.n).slice(0, 16), d.h | 0, d.r ? 1 : 0, d.p | 0].join('\t'));
+      else if (d.k === 'hi') N.q.push(['I', f, clean(d.n).slice(0, 16), d.h | 0, d.r ? 1 : 0, d.p | 0, d.x | 0].join('\t'));
       else if (d.k === 'room') N.q.push(['R', f, d.m | 0, d.l | 0].join('\t'));
       else if (d.k === 'go') N.q.push(['X', f, d.m | 0, d.l | 0].join('\t'));
       else if (d.k === 'fin') N.q.push(['F', f, d.h | 0].join('\t'));
@@ -278,6 +278,7 @@ class NetWorker : public NetBackend {
     return s >= 0 ? SERVERS[s].shortName : "private server";
   }
   bool supportsHeroes() const override { return true; }
+  bool supportsExtended() const override { return true; }
 
   void connect() override {
     std::string base = cfg.get("server");
@@ -839,6 +840,7 @@ class NetWorker : public NetBackend {
           m->hero = I(3);
           m->ready = I(4) != 0;
           m->ping = pathPing(I(5));
+          m->ext = I(6) != 0;
         }
       }
     } else if (k == "R") {                        // stage / lives from the host
@@ -913,7 +915,7 @@ class NetWorker : public NetBackend {
     const NetMember *m = me();
     bool r = m && m->ready;
     sendNow("{\"k\":\"hi\",\"n\":" + json_str(playerName) + ",\"h\":" + std::to_string(myHero) +
-            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) + "}");
+            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) + ",\"x\":1}");
     nextHello_ = net_now_ms() + 3000;
   }
   void sendRoom() {

@@ -36,7 +36,7 @@ python3 "$HERE/tools/bb2cpp.py" "$HERE/src/mh.bb" "$OUT/gen/mh.cpp" "$HERE"/runt
 
 if [ -z "$LIBS_ONLY" ]; then
   echo "== 2. assets"
-  python3 "$HERE/tools/prep_assets.py" "$GAME_DIR" "$OUT/assets" "$HERE/config"
+  python3 "$HERE/tools/prep_assets.py" "$GAME_DIR" "$OUT/assets" "$HERE/config" "$HERE/port_assets"
 fi
 
 echo "== 2b. Epic Online Services"

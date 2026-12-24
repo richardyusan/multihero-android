@@ -52,7 +52,8 @@ NetRecvSender%()           ; slot of the sender of the last NetRecvGame$() messa
 
 ; ---- character / stage choice in the room (Epic and demo backends)
 NetHeroSupported%()        ; 1 = players can pick their character in the room
-NetSetHero(hero%)          ; my character (1..10), shared with the room
+NetSetHero(hero%)          ; my character (id of curGuy), shared with the room
+NetAllExtended%()          ; 1 = every member's version knows the fighters above 10 (since 1.9)
 NetMyHero%()
 NetMemberHero%(i%)         ; character of member i, 0 = not chosen
 NetSetMap(map%)            ; host: stage for the match, 0 = random

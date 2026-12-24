@@ -43,9 +43,9 @@ Global choosemap,gameLives, map, map_,backg,title,curMap,sndStr$,loadOnce,Tn,str
 Global buttonAmount,gmStr$,gamestart,mapAmount,lastgamemode,butNA,butHum,butCPU, mapComplete, secretsFound,secretsAmount
 Global fontType=1, fontSpace=1, previousMap, screenShotN
 Dim NextMap(5)
-Dim butOn(120),xBut(120),yBut(120),wbut(120),hBut(120),clickedBut(120),lastBut(120)
-Dim clickedBy(120),butPic(120),butPic2(120),butText$(120),butSeq(120),tpic(120)
-Dim xPointer(10),yPointer(10),zName$(10),zThumbNail(10),mapTn(100)
+Dim butOn(200),xBut(200),yBut(200),wbut(200),hBut(200),clickedBut(200),lastBut(200)
+Dim clickedBy(200),butPic(120),butPic2(120),butText$(120),butSeq(120),tpic(120)
+Dim xPointer(10),yPointer(10),zName$(10),zThumbNail(60),mapTn(100)
 
 Dim tempN#(10), strinfo$(200), characterOpen(30)
 Dim zx#(30),zy#(30),zdi(30),zface(30),zoldx#(30),zoldy#(30),zWasOn(30),zon(30),prevZOn(30),CurGuy(30),lastZon(30),lastzAI(30)
@@ -186,7 +186,7 @@ Global gamePaused,b_joyhit,timePassed#, keypressed, keyschosen,pn,ifiniteLives,f
 Global endGame,gameTime,gameTime2,NoUserInput,tarN,areaAmount,dAreaAmount,objFrequency, alwaysSpawnObj
 Global rScrLimit=1400,lScrLimit=-760,uScrLimit=-50000,dScrLimit=540, yScrCameraBottomLimit
 Global rendert, renderFreq, maxObjAmount
-Global characterAmount=10	;Add character, 1=ryu, 2=rash ... change the value from 10 to 11, 11=your new character id
+Global characterAmount=11	;[android port] 11 = bayu (bayu.bb)  Add character, 1=ryu, 2=rash ... change the value from 10 to 11, 11=your new character id
 Global menuOption, duringGameMenu
 
 ;Paths For directories / mods
@@ -479,6 +479,7 @@ Include "menus.bb"	;includes
 Include "mh2.bb"
 Include "moves1.bb"
 Include "moves2.bb"	
+Include "bayu.bb"	;[android port] new fighter (character 11)
 Include "online.bb"	;[android port] multiplayer online lobby
 Include "port.bb"	;[android port] touch / multi-pad input, adventure cheats
 
@@ -553,6 +554,7 @@ HidePointer
 For n=1 To characterAmount
 	butPic2(n)=LoadImage("gfx\" + n + "\zwalk0.bmp")
 Next
+portRosterInit()	;[android port] enemies as fighters (port.bb)
 
 music=LoadSound(soundsdir$ + "music10.wav")
 
@@ -1063,6 +1065,7 @@ For n=1 To zzamount
 			Case 8:DoPredator(n)
 			Case 9:DoGoku(n)
 			Case 10:DoRitcher(n)
+			Case 11:DoBayu(n)	;[android port]
 			Case 30:DoPig(n)
 			Case 31:DoAlien(n)
 			Case 32:DoFootClan(n)

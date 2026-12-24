@@ -43,7 +43,7 @@ Global npMsg$		;message for the lobby after the match
 Global npLastSync	;MilliSecs() of the last frame that had everybody's input
 Dim npActive(4)		;1 = a person still plays this slot (we wait for their input)
 Dim olHeroName$(10)
-Dim olHeroPic(10)	;standing sprite of each fighter (loaded when the lobby opens)
+Dim olHeroPic(60)	;standing sprite of each fighter (loaded when the lobby opens)
 Global olPicker		;1 while the character picker is open
 Global olStagePicker	;1 while the stage picker is open
 Dim olMapPic(15)	;stage thumbnails (100x75) and small versions (40x30) for the room
@@ -73,14 +73,15 @@ If olActive=0 Then
 			If olMapPic(i) <> 0 Then olMapMini(i)=PortResizeImage(olMapPic(i),40,30)
 		EndIf
 	Next
-	For i=1 To 10
-		If olHeroPic(i)=0 Then olHeroPic(i)=LoadImage("gfx\"+i+"\zwalk0.bmp")
+	For i=1 To characterAmount+portEnemyCount
+		g = portRoster(i)
+		If olHeroPic(g)=0 Then olHeroPic(g)=portThumb(g)
 	Next
 EndIf
 
 NetUpdate()
 PortScreen(2)	;hide the touch fighting controls, they would cover the lobby buttons
-buttonAmount = 110	;lobby buttons 1-9, rows 10-15, 20-21, pickers 30-71, keypad 72-110
+buttonAmount = 150	;lobby buttons 1-9, rows 10-15, 20-21, pickers 40-71, keypad 72-110, fighters 121-150
 pointers
 If NetAskCode() Then olOpenKeys(1)	;"enter room code" in the room list (native builds)
 
@@ -135,9 +136,7 @@ For i=1 To 4
 Next
 For i=1 To npPlayers
 	zon(i)=1 : ButSeq(59+i)=1
-	h = NetMemberHero(i)
-	If h < 1 Or h > 10 Then h = 1 + ((i-1) Mod 10)
-	curGuy(i) = h
+	curGuy(i) = olHeroOf(i)
 Next
 zzamount=4
 vsMode=1 : gameMode=1 : flagAmount=0 : gameLives=NetMatchLives() : teamAttack=0 : noItems=0 : ifiniteLives=0
@@ -685,9 +684,9 @@ EndIf
 
 ;--- character picker (opened from the button next to my name)
 If olPicker Then
-	For b=30 To 39
+	For b=121 To 120+portRosterCount()
 		If clickedBut(b) Then
-			NetSetHero(b-29) : olPicker = 0
+			NetSetHero(portRoster(b-120)) : olPicker = 0
 			If gamesound Then PlaySound ddhitsnd
 		EndIf
 	Next
@@ -732,7 +731,7 @@ pri priW(t$),98,t$
 olInfoBar()
 
 For b=1 To 9 : butOn(b)=0 : Next
-For b=10 To 110 : butOn(b)=0 : Next
+For b=10 To 150 : butOn(b)=0 : Next
 
 ;--- players panel
 olPanel(30,148,580,194,16,16,28)
@@ -756,9 +755,9 @@ For s=1 To 4
 			If olHover(20) Then Color 72,72,135 Else Color 42,42,86
 			Rect 150,y+22,150,16,1
 			Color 255,200,60 : Rect 150,y+37,150,1,1
-			olSmall(154,y+22,olHeroName$(h)+"  [change]",255,255,255)
+			olSmall(154,y+22,portGuyName$(h)+"  [change]",255,255,255)
 		Else
-			olSmall(154,y+22,olHeroName$(h),170,190,255)
+			olSmall(154,y+22,portGuyName$(h),170,190,255)
 		EndIf
 		tx = 330
 		If NetMemberIsHost(s) Then olBadge(tx,y+12,48,16,170,120,20,"HOST") : tx = tx + 54
@@ -874,40 +873,54 @@ olButton(66,250,442,140,26,"close",1)
 End Function
 
 ;character of member s (default by slot when the backend has no character choice)
+;Fighters above 10 (bayu and the enemies) need version 1.9 on every phone of the room: if somebody
+;has an older version or the old web page, all phones fall back to the same default fighter.
 Function olHeroOf(s)
 h = NetMemberHero(s)
-If NetHeroSupported()=0 Or h < 1 Or h > 10 Then h = 1 + ((s-1) Mod 10)
+ok = 0
+If NetHeroSupported() Then
+	If h => 1 And h =< 10 Then ok = 1
+	If h > 10 And NetAllExtended() Then ok = (h =< characterAmount) Or portIsEnemy(h)
+EndIf
+If ok = 0 Then h = 1 + ((s-1) Mod 10)
 Return h
 End Function
 
-;grid of the 10 fighters, buttons 30-39, close = 40
+;grid of the fighters (and enemies when switched on), buttons 121-150, close = 40
 Function olHeroPicker()
-Color 0,0,0 : Rect 30,96,580,300,1
-olPanel(30,96,580,300,18,18,34)
+Color 0,0,0 : Rect 30,96,580,340,1
+olPanel(30,96,580,340,18,18,34)
 fontType=1
 pri priW("choose your fighter"),104,"choose your fighter"
 mine = NetMyHero()
-For i=1 To 10
-	b = 29+i
-	x = 44 + ((i-1) Mod 5)*112
-	y = 132 + ((i-1)/5)*118
-	xBut(b)=x : yBut(b)=y : wBut(b)=104 : hBut(b)=110 : butOn(b)=1
-	If i = mine Then
-		Color 52,62,140 : Rect x,y,104,110,1
-		Color 255,200,60 : Rect x,y,104,110,0
-	ElseIf olHover(b) Then
-		Color 40,42,80 : Rect x,y,104,110,1
-		Color 130,150,255 : Rect x,y,104,110,0
+ext = NetAllExtended()
+For i=1 To portRosterCount()
+	g = portRoster(i)
+	b = 120+i
+	x = 37 + ((i-1) Mod 7)*81
+	y = 128 + ((i-1)/7)*67
+	can = (g < 11) Or ext
+	xBut(b)=x : yBut(b)=y : wBut(b)=80 : hBut(b)=65 : butOn(b)=can
+	If g = mine Then
+		Color 52,62,140 : Rect x,y,80,65,1
+		Color 255,200,60 : Rect x,y,80,65,0
+	ElseIf can And olHover(b) Then
+		Color 40,42,80 : Rect x,y,80,65,1
+		Color 130,150,255 : Rect x,y,80,65,0
 	Else
-		Color 28,30,48 : Rect x,y,104,110,1
-		Color 70,72,100 : Rect x,y,104,110,0
+		Color 28,30,48 : Rect x,y,80,65,1
+		Color 70,72,100 : Rect x,y,80,65,0
 	EndIf
-	If olHeroPic(i) <> 0 Then
-		DrawImage olHeroPic(i),x+52-ImageWidth(olHeroPic(i))/2,y+86-ImageHeight(olHeroPic(i))
+	If can Then
+		DrawImage olHeroPic(g),x+40-ImageWidth(olHeroPic(g))/2,y+52-ImageHeight(olHeroPic(g))
+		Color 18,18,34 : Rect x+1,y+49,78,15,1
+		olSmallC(x+40,y+48,portGuyName$(g),255,255,255)
+	Else
+		olSmallC(x+40,y+16,"needs v1.9",130,130,145)
+		olSmallC(x+40,y+48,portGuyName$(g),130,130,145)
 	EndIf
-	olSmallC(x+52,y+90,olHeroName$(i),255,255,255)
 Next
-olButton(40,250,360,140,28,"close",1)
+olButton(40,250,402,140,28,"close",1)
 End Function
 
 ;----------- widgets ----------------------------------------------------------

@@ -31,7 +31,7 @@ python3 "$HERE/tools/bb2cpp.py" "$HERE/src/mh.bb" "$GEN/mh.cpp" "$HERE"/runtime/
 DATA_FLAGS=""
 if [ -z "$CODE_ONLY" ]; then
   echo "== 2. assets"
-  python3 "$HERE/tools/prep_assets.py" "$GAME_DIR" "$GEN/assets" "$HERE/config"
+  python3 "$HERE/tools/prep_assets.py" "$GAME_DIR" "$GEN/assets" "$HERE/config" "$HERE/port_assets"
   DATA_FLAGS="--preload-file $GEN/assets@/assets"
 fi
 
