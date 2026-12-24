@@ -35,7 +35,11 @@ for extra in extras:
             rel = os.path.relpath(sp, extra).replace(os.sep, '/').lower()
             dp = os.path.join(dst, rel)
             os.makedirs(os.path.dirname(dp) or dst, exist_ok=True)
-            shutil.copyfile(sp, dp)
+            if rel.endswith('.cfg'):                                # keys of the removed Epic lobby (private) stay out of the APK
+                with open(sp, encoding='utf-8', errors='replace') as fi, open(dp, 'w', encoding='utf-8') as fo:
+                    fo.writelines(l for l in fi if not l.lstrip().lower().startswith('eos_'))
+            else:
+                shutil.copyfile(sp, dp)
             if rel not in names:
                 names.append(rel)
 names.sort()

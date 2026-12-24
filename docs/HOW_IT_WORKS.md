@@ -55,8 +55,8 @@ Blitz semantics that are reproduced on purpose:
 
 `src/online.bb` draws the lobby with the game's own font and buttons and calls the `Net*` functions
 declared in `runtime/decls/net.decls`. `runtime/net/net.cpp` implements them on top of a `NetBackend`
-(`net.h`) chosen in `config/online.cfg`: offline demo, VPS relay client (`server/lobby_server.py`),
-or Epic Online Services. Details, protocol and server setup: [ONLINE.md](ONLINE.md).
+(`net.h`) chosen in `config/online.cfg`: the online servers (Cloudflare Worker), VPS relay client
+(`server/lobby_server.py`) or offline demo. Details, protocol and server setup: [ONLINE.md](ONLINE.md).
 
 ## Testing without a phone
 

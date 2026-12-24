@@ -22,8 +22,8 @@ Thumbs.db
 .idea/
 .vscode/
 
-# private online settings (EOS client secret)
+# private online settings
 /config/online.local.cfg
 
-# Epic Online Services SDK + downloaded Android libraries (not redistributable here)
+# downloaded libraries (Mbed TLS)
 /third_party/

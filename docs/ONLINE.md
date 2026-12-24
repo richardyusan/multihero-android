@@ -2,12 +2,10 @@
 
 Main menu → **MULTIPLAYER ONLINE** opens the lobby of the **online servers** – the same rooms as the
 web version ([multihero-web](https://github.com/richardyusan/multihero-web)), so Android, Windows,
-Linux and browser players meet in one lobby. The **epic online** button at the bottom of the lobby
-switches to the Epic Online Services lobby (Android / Windows / Linux only) and **online servers**
-switches back.
+Linux and browser players meet in one lobby.
 
-> **Status (v1.8.0):** real-time online matches through the **online servers** (Cloudflare Worker,
-> default), **Epic Online Services** (P2P) or your own VPS relay. See
+> **Status (v1.11.0):** real-time online matches through the **online servers** (Cloudflare Worker,
+> default) or your own VPS relay. Epic Online Services was removed in 1.11.0. See
 > [Real-time online matches](#real-time-online-matches-netplay).
 
 ## Architecture
@@ -21,7 +19,6 @@ runtime/net/net.cpp      reads online.cfg, picks a backend, implements the Net* 
       ├── net_worker.cpp "Server 1-4": rooms on the Cloudflare Worker      (default)
       │     └── ws_client.cpp   WebSocket + TLS (Mbed TLS) client of the native builds;
       │                         the web build uses the browser's WebSocket
-      ├── net_eos.cpp    "epic online": Epic Online Services Lobby + P2P
       ├── net_relay.cpp  "vps relay": TCP client for server/lobby_server.py
       └── net_demo.cpp   "demo (offline)": fake rooms and bots, no network - UI testing
 ```
@@ -35,13 +32,9 @@ The file is copied into the game data. A copy in the app's data folder overrides
 
 | Key | Meaning |
 |---|---|
-| `backend` | `auto` (`worker` if `server` is a web address, `relay` for a host name, otherwise demo), `worker`, `eos`, `relay`, `demo` |
+| `backend` | `auto` (`worker` if `server` is a web address, `relay` for a host name, otherwise demo), `worker`, `relay`, `demo`. `eos` in an old file is read as `auto` |
 | `server`, `port` | Worker address (`https://…`) or lobby server address for `relay` (default port 7777) |
 | `name` | player name; empty = random `player1234`, remembered on the device (the **name** button changes it) |
-| `eos_*` | Epic Online Services credentials for the **epic online** lobby |
-
-The **epic online** button only switches for the current visit: MULTIPLAYER ONLINE always opens the
-online servers first.
 
 ## Online servers (Cloudflare Worker) – default
 
@@ -164,99 +157,6 @@ Security notes: there are no accounts or passwords; names are free text (max 16 
 are public. Messages are not encrypted. Fine for playing with friends; put it behind TLS
 (e.g. stunnel) and add authentication before a public launch.
 
-## Option B – Epic Online Services P2P (working, Android arm64 / x86_64)
-
-EOS is free and provides lobbies plus peer-to-peer connections with NAT traversal and Epic's relay
-servers, so no own server is needed. Players don't need an Epic account: the game logs in with the
-**Connect** interface and an anonymous **device id** (created on first start, kept on the phone).
-
-### What `runtime/net/net_eos.cpp` does
-
-| Lobby feature | EOS |
-|---|---|
-| login | `EOS_Connect_CreateDeviceId` → `EOS_Connect_Login` (device id token); first time `EOS_Connect_CreateUser` |
-| room list | `EOS_LobbySearch` on bucket `multihero:1`, refreshed every 4 s; room name / host / started from lobby attributes |
-| create / join / leave | `EOS_Lobby_CreateLobby` (public, max 2–4, host migration on), `JoinLobby`, `LeaveLobby` |
-| member list, READY | member attributes `NAME`, `READY`, `PING`; lobby attributes `ROOMNAME`, `HOSTNAME`, `STARTED`, `SEED` |
-| ping | P2P socket `MHGAME` channel 0: every 2 s each member sends `P<time>` to the host and gets `Q<time>` back; the result is published as the `PING` member attribute |
-| START | host sets `SEED` and `STARTED=1`; every member sees the lobby update and starts the 3-second countdown with the same seed |
-| game data | `NetSendGame` → P2P channel 1, reliable ordered; received into `NetRecvGame$` |
-
-Lobby updates are sent one at a time and each carries all of the player's member attributes, so a late
-update can never undo a newer READY state; failed updates are retried. EOS is initialised once per
-process, ticked every frame (also during matches, `net_background_tick`) and shut down at exit.
-
-### Credentials (kept out of git)
-
-1. dev.epicgames.com/portal → your product → **Product Settings**: product id, sandbox id, deployment id.
-2. **Clients**: a client with a policy that allows P2P and lobbies (e.g. *Peer2Peer*) → client id + secret.
-3. Copy `config/online.local.cfg.example` to `config/online.local.cfg` and fill it in:
-   ```
-   backend = eos
-   eos_product_id = ...
-   eos_sandbox_id = ...
-   eos_deployment_id = ...
-   eos_client_id = ...
-   eos_client_secret = ...
-   ```
-   `online.local.cfg` is in `.gitignore` (the client secret must not be published). It is packed into
-   the APK next to `online.cfg` and overrides it key by key. Note: anybody can unpack an APK, so the
-   secret only keeps honest people out; Epic's P2P client policy limits what it can be used for.
-
-### SDK setup (once)
-
-The EOS SDK is free but may not be redistributed, so it is not in this repository.
-
-1. Download the **EOS SDK for Android** (and optionally the C SDK for Linux tests) from the
-   developer portal → *SDK Download*. Tested with **v1.19.2.1**.
-2. Unpack the parts the build needs and fetch the Android libraries the EOS Java code uses
-   (androidx.browser, androidx.security-crypto, androidx.core 1.6.0, Tink …):
-   ```bash
-   python3 tools/setup_eos.py EOS-SDK-Android-58105819-Release-v1.19.2.1.zip EOS-SDK-58105819-Release-v1.19.2.1.zip
-   ```
-   → `third_party/eos/SDK/` and `third_party/android-deps/` (both ignored by git).
-3. Android build-tools **35** or newer (`sdkmanager "build-tools;35.0.0"`): `d8` from build-tools 34
-   crashes on the EOS classes.
-4. `./build_android.sh` finds the SDK automatically (`EOS_SDK=…` to use another folder, `NO_EOS=1` to
-   skip it). It then:
-   - compiles the network code with `-DMH_WITH_EOS` and links `libEOSSDK.so` for **arm64-v8a and
-     x86_64** (Epic ships no 32-bit ARM library: `armeabi-v7a` phones get the demo lobby with the note
-     "epic sdk not built in"),
-   - dexes the EOS classes and androidx libraries, compiles their resources and generates their `R`
-     classes,
-   - adds EOS's manifest entries (`EOSAuthHandlerActivity`, browser queries, `ACCESS_NETWORK_STATE`,
-     `ACCESS_WIFI_STATE`) and the required `eos_login_protocol_scheme` (= `eos.` + client id in lower
-     case) and `eos_customTabToolbarColor` resources.
-
-`MHActivity` loads `libEOSSDK.so` from Java (its `JNI_OnLoad` stores the Java VM) and calls
-`EOSSDK.init(activity)`; both are wrapped so builds without EOS still start. On Android
-`EOS_Initialize` gets `EOS_Android_InitializeOptions` with the app's data folder.
-
-The APK grows by about 20 MB (Epic's library is ~25–30 MB per ABI before compression).
-
-### Testing on a PC
-
-The same backend builds on Linux with the C SDK (`libEOSSDK-Linux-Shipping.so`). Two copies with a
-different `HOME` get different device ids, so one PC can play host and guest against Epic's real
-servers:
-
-```bash
-g++ -std=c++17 -O2 -fwrapv -w -DMH_WITH_EOS -Iruntime -Ithird_party/eos/SDK/Include build/mh.cpp \
-    runtime/bbrt.cpp runtime/mh_glue.cpp runtime/linux_main.cpp runtime/net/*.cpp -o build/mh_eos \
-    -lpthread -Lthird_party/eos/SDK/Bin -l:libEOSSDK-Linux-Shipping.so -Wl,-rpath,third_party/eos/SDK/Bin
-```
-
-Verified this way (v1.3.0): login, room list, create / join, READY both ways, ping (~16 ms), START
-countdown on both sides with the same seed, P2P game messages in both directions, clean exit.
-
-### Logs on the phone
-
-```bash
-adb logcat -s MultiHero
-```
-EOS warnings and errors appear as `EOS[<category>] …`; lobby errors are also shown in the lobby's
-info bar (e.g. `login: EOS_InvalidAuth` = wrong client id / secret or policy).
-
 ## Adding another backend
 
 1. Create `runtime/net/net_mything.cpp` with a class derived from `NetBackend` (`net.h`) and
@@ -274,8 +174,8 @@ info bar (e.g. `login: EOS_InvalidAuth` = wrong client id / secret or policy).
 Since v1.4.0 the match after START is played **online in real time**: every player controls their
 own fighter on their own phone and sees the others move.
 
-**In the room**: tap **[change]** under your name to open the fighter grid and pick one of the 10
-characters; the host taps **LIVES** (1–9) and **STAGE** (one of the 15 VS stages or *random*). When the
+**In the room**: tap **[change]** under your name to open the fighter grid and pick a character
+(bayu and the enemy fighters need 1.11 on every phone in the room); the host taps **LIVES** (1–9) and **STAGE** (one of the 15 VS stages or *random*). When the
 host presses START (everybody READY) all phones load the same stage. Rules online: death match,
 items on, no team attack. During the match the bottom centre shows your slot and the ping (bars +
 ms). ESC (the ESC button) twice leaves the match; the CPU then plays on for you.
@@ -319,8 +219,8 @@ So, like many fighting games, the phones only exchange **buttons**, not position
 5. Once per second the phones compare a checksum of positions, life and the random generator
    (`NetPlayCheck`); a difference shows **out of sync!** in the corner (should never happen).
 
-Messages (`I<seed>:<frame>,<mask>`, `C<seed>:<frame>,<sum>`) go through `NetSendGame`, i.e. Epic
-P2P (reliable, ordered) or the VPS relay – the netplay layer (`runtime/net/net.cpp`) works with any
+Messages (`I<seed>:<frame>,<mask>`, `C<seed>:<frame>,<sum>`) go through `NetSendGame`, i.e. the
+online servers or the VPS relay – the netplay layer (`runtime/net/net.cpp`) works with any
 backend. Demo bots are CPU fighters.
 
 | Situation | What happens |
@@ -331,7 +231,7 @@ backend. Demo bots are CPU fighters.
 | This phone was offline too long | the others hand its player to the CPU; this phone stops the match: "connection too slow - you left the match" |
 | Match over | normal results screen, then back to the online lobby |
 
-Tested with two clients against Epic's live servers: identical checksums for whole matches with
+Tested with two clients: identical checksums for whole matches with
 random button mashing by both players, ESC/leave and lost connection.
 
 Limits: up to 4 players, VS death match only, no rejoin after leaving, the app must stay in the

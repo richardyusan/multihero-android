@@ -6,6 +6,24 @@
 - New screenshots: menu, Adventure, character select, VS, controls, cheats page, unlock, online lobby, room and an
   online match (Android vs a web player on Server 3).
 
+## 1.11.0 – 2026-12-24
+- **Every enemy fighter has its own jutsu** (JUTSU button = BLOCK + SPECIAL with a full bar), `src/jutsu.bb`:
+  pig *boulder roll*, alien *acid rain*, foot clan *smoke ambush*, shredder *steel tempest*, thug *street fury*, red horns
+  *inferno pillars*, bowser *lava quake*, thief *lead storm*, turtle *shell ricochet*, joker *bomb carnival*, venom
+  *black eruption*, gray ninja *thunder blade*. Before, the button gave them a normal attack (gray ninja: the stars of
+  gaiden). They get the big picture at the start too, and the name of the move is shown (also for bayu).
+  - The moves look for the floor, so nobody dashes off a ledge and spikes, fire and lightning stand on the right step.
+  - CPU enemies use them as well when their bar is full. In Adventure these are in practice the bosses (Venom, Shredder,
+    Bowser); their jutsu does two thirds of the damage.
+  - Fixed: normal attacks of alien, foot clan, red horns, bowser, thief and joker emptied their own super bar, so it never
+    got full, and hits with bullets, fire, acid and bombs now fill it too (thief and red horns have nothing else).
+  - New effects (dark spikes, lightning, dust, acid, claw cuts, blade wave, bombs) are drawn by `tools/mkfx.py`.
+- **Epic Online Services removed**: the "epic online" button, `net_eos.cpp`, the SDK steps in `build_android.sh` and in
+  `MHActivity`, the `eos_*` settings. Online play uses the online servers (or your own VPS relay). An old `online.cfg` with
+  `backend = eos` opens the online servers.
+- Online: enemy fighters and bayu need 1.11 on every phone of the room (their moves changed).
+- versionCode 12, versionName 0.96-android1.11.
+
 ## 1.10.0 – 2026-12-24
 - **Online play without the input lag: rollback netcode.** Your own buttons work at once (0 frames on a good connection,
   1-5 on a slow one; before 5-12). The game guesses what the others do until their input arrives and corrects itself

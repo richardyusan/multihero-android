@@ -3,17 +3,16 @@
 ;
 ; Shown when menuOption = 6. All network work is done by the Net* functions
 ; (runtime/decls/net.decls, implemented in runtime/net/). Which service is used
-; (offline demo, own VPS relay server, Epic Online Services P2P) is chosen in
+; (online servers, own VPS relay server, offline demo) is chosen in
 ; online.cfg, so this file does not need to change when a backend is added.
 ;
-; Button ids used here: 1-3 bottom row, 4 back, 5 retry, 6 stage, 7 lives, 8 server, 9 switch
-; between the online servers and Epic, 10-15 room rows, 20 my character, 21 name,
+; Button ids used here: 1-3 bottom row, 4 back, 5 retry, 6 stage, 7 lives, 8 server,
+; 10-15 room rows, 20 my character, 21 name,
 ; 30-39 character picker, 40 close picker, 50-66 stage picker, 67-71 server picker,
 ; 72-110 keypad (room code / name).
 ;
 ; Lobbies: MULTIPLAYER ONLINE opens the rooms of the online servers (Cloudflare Worker, the same
-; rooms as the web version, "worker" backend); the "epic online" button switches to Epic Online
-; Services (Android / Windows / Linux only) and back. The web version has a bar above the game
+; rooms as the web version, "worker" backend). The web version has a bar above the game
 ; for server, room code and name (NetNativeUi() = 0), the other builds draw buttons here.
 ;
 ; Real-time play (np* functions at the end of this file): when the host presses START every
@@ -393,16 +392,6 @@ If popup Then olPopupClicks()
 ;--- clicks (button rectangles are from the previous frame)
 If popup=0 Then
 If clickedBut(8) Then olSrvPicker=1 : If gamesound Then PlaySound clickSnd
-If clickedBut(9) Then
-	If NetKind$()="worker" Then
-		NetSwitch("eos") : olSetInfo("connecting to epic online...")
-	Else
-		NetSwitch("worker") : olSetInfo("connecting to the servers...")
-	EndIf
-	olSel=0
-	If gamesound Then PlaySound clickSnd
-	Return
-EndIf
 If clickedBut(21) Then olOpenKeys(2) : If gamesound Then PlaySound clickSnd
 For b=10 To 15
 	If clickedBut(b) Then
@@ -506,16 +495,13 @@ olButton(3,438,354,172,32,"join room",joinOk)
 olButton(4,30,424,110,30,"back",1)
 
 If NetNativeUi() Then
-	;server of the lobby, switch to Epic and back, player name
+	;server of the lobby and player name
 	If NetKind$()="worker" Then
 		cs = NetServerCurrent()
 		If cs > 0 Then sv$ = Lower(NetServerName$(cs)) Else sv$ = "servers..."
-		olButtonS(8,150,424,200,30,olCut$(sv$,24),cs > 0 And status$="online")
-		olButtonS(9,360,424,120,30,"epic online",NetHasEos())
-	Else
-		olButtonS(9,150,424,200,30,"online servers",1)
+		olButtonS(8,150,424,250,30,olCut$(sv$,30),cs > 0 And status$="online")
 	EndIf
-	olButtonS(21,490,424,120,30,"name: "+olCut$(NetPlayerName$(),9),1)
+	olButtonS(21,410,424,200,30,"name: "+olCut$(NetPlayerName$(),17),1)
 Else
 	olSmall(610-Len("You: "+NetPlayerName$())*8,431,"You: "+NetPlayerName$(),200,200,215)
 EndIf
@@ -896,7 +882,7 @@ olButton(66,250,442,140,26,"close",1)
 End Function
 
 ;character of member s (default by slot when the backend has no character choice)
-;Fighters above 10 (bayu and the enemies) need version 1.9 on every phone of the room: if somebody
+;Fighters above 10 (bayu and the enemies) need version 1.11 on every phone of the room: if somebody
 ;has an older version or the old web page, all phones fall back to the same default fighter.
 Function olHeroOf(s)
 h = NetMemberHero(s)
@@ -939,7 +925,7 @@ For i=1 To portRosterCount()
 		Color 18,18,34 : Rect x+1,y+49,78,15,1
 		olSmallC(x+40,y+48,portGuyName$(g),255,255,255)
 	Else
-		olSmallC(x+40,y+16,"needs v1.9",130,130,145)
+		olSmallC(x+40,y+16,"needs 1.11",130,130,145)
 		olSmallC(x+40,y+48,portGuyName$(g),130,130,145)
 	EndIf
 Next

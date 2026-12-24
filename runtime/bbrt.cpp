@@ -624,6 +624,28 @@ int bb_portfitimage(int src, int w, int h) {
     }
   return id;
 }
+// sprite (black = transparent) enlarged by a whole number to at most w x h, with a white outline
+int bb_portbigimage(int src, int w, int h) {
+  Image *si = img(src);
+  if (!si || w <= 0 || h <= 0) return 0;
+  int k = std::max(1, std::min(w / (si->w + 2), h / (si->h + 2)));
+  int dw = (si->w + 2) * k, dh = (si->h + 2) * k;
+  int id = new_image(dw, dh, 1);
+  Image *di = img(id);
+  si = img(src);   // new_image may have moved the table
+  const uint32_t *sp = si->frame(0);
+  auto at = [&](int x, int y) -> uint32_t {
+    return x < 0 || y < 0 || x >= si->w || y >= si->h ? 0 : sp[(size_t)y * si->w + x] & 0xffffff;
+  };
+  for (int y = 0; y < dh; y++)
+    for (int x = 0; x < dw; x++) {
+      int sx = x / k - 1, sy = y / k - 1;
+      uint32_t c = at(sx, sy);
+      if (!c && (at(sx - 1, sy) || at(sx + 1, sy) || at(sx, sy - 1) || at(sx, sy + 1))) c = 0xf0f4ff;
+      di->px[(size_t)y * dw + x] = c;
+    }
+  return id;
+}
 int bb_portresizeimage(int src, int w, int h) {
   Image *si = img(src);
   if (!si || w <= 0 || h <= 0) return 0;
@@ -1875,7 +1897,6 @@ static void present_frame() {
   }
 }
 
-void net_background_tick();   // runtime/net/net.cpp: keeps an online service ticking outside the lobby
 
 void bb_flip(int vwait) {
   if (g_rt_mute) return;
@@ -1888,7 +1909,6 @@ void bb_flip(int vwait) {
   g_pres_front_dirty = false;
   present_frame();
   plat_pump();
-  net_background_tick();
 }
 void bb_vwait(int) { plat_pump(); }
 

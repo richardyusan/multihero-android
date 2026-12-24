@@ -13,8 +13,7 @@ These are the exact versions the released APK (v1.0.1) was built and tested with
 | Component | Version | Notes |
 |---|---|---|
 | Android NDK | **r28c** (`28.2.13676358`) | clang 19.0.1; any NDK r26+ should work |
-| Android SDK build-tools | **35.0.0** (34 without EOS) | `aapt2`, `d8`, `zipalign`, `apksigner`; d8 34 crashes on the EOS classes |
-| Epic Online Services SDK | **1.19.2.1** (optional) | Android SDK zip, unpacked by `tools/setup_eos.py` into `third_party/` |
+| Android SDK build-tools | **35.0.0** (34 works) | `aapt2`, `d8`, `zipalign`, `apksigner` |
 | Mbed TLS | **3.6.5** | `python3 tools/fetch_mbedtls.py` downloads it into `third_party/mbedtls` (checksum checked); needed for the online servers (wss://) |
 | Android SDK platform | **android-34** (rev 3) | only `android.jar` is used |
 | Android SDK cmdline-tools | 10.0 (`commandlinetools-linux-9862592`) | only needed to install the packages above |
@@ -85,7 +84,7 @@ Environment variables:
 | `BUILD_TOOLS` | newest installed | build-tools version folder |
 | `ABIS` | `arm64-v8a armeabi-v7a x86_64` | e.g. `ABIS=arm64-v8a` for a faster test build |
 | `LIBS_ONLY=1` | – | stop after the native libraries (no game data needed; used by CI) |
-| `EXTRA_CFLAGS`, `EXTRA_LDFLAGS` | – | extra compiler / linker flags, e.g. for the Epic Online Services SDK (docs/ONLINE.md) |
+| `EXTRA_CFLAGS`, `EXTRA_LDFLAGS` | – | extra compiler / linker flags |
 | `KEYSTORE`, `KS_PASS`, `KS_ALIAS` | `android/multihero.keystore`, `multihero`, `multihero` | signing key |
 
 ### What the script does
@@ -95,11 +94,10 @@ Environment variables:
 | 1. Transpile | `python3 tools/bb2cpp.py src/mh.bb build/android/gen/mh.cpp runtime/decls/*.decls` | one C++ file (~29k lines) |
 | 2. Assets | `python3 tools/prep_assets.py game build/android/assets config` | lower-case asset tree + `online.cfg` + `manifest.txt` |
 | 3. Native | `clang++ --target=aarch64-linux-android26 -O2 -fPIC -fwrapv …` for `mh.cpp`, `bbrt.cpp`, `mh_glue.cpp`, `android_main.cpp`, every `runtime/net/*.cpp`, `android_native_app_glue.c`; link with `-static-libstdc++ -Wl,--no-undefined -Wl,-z,max-page-size=16384 -u ANativeActivity_onCreate -landroid -llog -lEGL -lGLESv2 -laaudio` | `lib/<abi>/libmultihero.so` (~2 MB each) |
-| 2b. EOS (if `third_party/eos` exists) | unpack the EOS `.aar` and androidx `.aar`s, `aapt2 compile` their `res/`, write `eos.xml` (login scheme from the client id), merge EOS manifest entries | per-ABI `-DMH_WITH_EOS` + `-lEOSSDK` for arm64-v8a / x86_64 |
-| 4. Resources | `aapt2 compile --dir android/res`, `aapt2 link --manifest … -A assets` (+ `-R` library resources, `--java` R classes, `--extra-packages`) | `unsigned.apk` |
-| 5. Java | `javac -source 8 -target 8 MHActivity.java R.java…`, then `d8 --release --min-api 26` with the EOS / androidx jars | `classes.dex` |
-| 6. Package | `zip` dex + `lib/<abi>/*.so` (incl. `libEOSSDK.so`) | `unsigned.apk` |
-| 7. Sign | `zipalign -p 4`, `apksigner sign` | `build/MultiHero.apk` (~12 MB, ~32 MB with EOS) |
+| 4. Resources | `aapt2 compile --dir android/res`, `aapt2 link --manifest … -A assets` | `unsigned.apk` |
+| 5. Java | `javac -source 8 -target 8 MHActivity.java`, then `d8 --release --min-api 26` | `classes.dex` |
+| 6. Package | `zip` dex + `lib/<abi>/*.so` | `unsigned.apk` |
+| 7. Sign | `zipalign -p 4`, `apksigner sign` | `build/MultiHero.apk` (~12 MB) |
 
 Important flags:
 
@@ -213,11 +211,6 @@ others are known Blitz/Android pitfalls that were handled up front.
 | Blurry or uneven pixels | plain bilinear / nearest scaling of 480p to 1080p | "sharp bilinear" fragment shader |
 | Wrong sampling on some GPUs | `mediump` floats lose precision at texel coordinates near 960 | shader uses `highp` when `GL_FRAGMENT_PRECISION_HIGH` is defined |
 | Colours swapped red/blue | framebuffer is `0x00RRGGBB` (bytes B,G,R,X) uploaded as `GL_RGBA` | shader reads `.bgr` |
-| `d8`: `NullPointerException … EOSLog$Category.class` | bug in d8 8.2 (build-tools 34) | build-tools 35+ (`build_android.sh` checks it) |
-| `aapt2`: `attr/colorControlNormal not found` in `close_24px.xml` | EOS drawable expects AppCompat | build script rewrites it to `?android:attr/colorControlNormal` |
-| EOS classes need `androidx.core.graphics.Insets` | `androidx.browser` only pulls `core` 1.1.0 | `fetch_android_deps.py` adds `core` 1.6.0 (newest without Kotlin) |
-| Linux test: `Fatal error … openssl_certificate.cc Check failed: bio` at exit | EOS P2P threads still running while OpenSSL cleans up | `EOS_Platform_Release` + `EOS_Shutdown` in an `atexit` handler |
-| Guest READY not seen by the host | two lobby updates in flight, the older one won | one update at a time, each with all member attributes |
 
 ### Runtime behaviour on the phone
 

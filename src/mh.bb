@@ -335,12 +335,12 @@ Global flag2P=LoadImage(gfxdir$ + "flag2.bmp")
 Global controllerPic=LoadImage(gfxdir$ + "controller.bmp")
 Global keyboardPic=LoadImage(gfxdir$ + "keyboard.bmp")
 
-For n=1 To 40   ;load shots
+For n=1 To 42   ;load shots
 	shotImage(n)=LoadImage(gfxdir$ + "shot"+n+".bmp")	
 	shotImage_(n)=LoadImage(gfxdir$ + "shot"+n+"_.bmp")
 Next
 
-For n=1 To 50   ; load chunks
+For n=1 To 56   ; load chunks
 	For nn=1 To 8
 		ptPic(n,nn)=LoadImage( gfxdir$ + "pt"+n+"_a"+nn+ ".bmp" )
 		ptPic_(n,nn)=LoadImage( gfxdir$ + "pt"+n+"_a"+nn+"_.bmp" )
@@ -476,11 +476,13 @@ butCPU=LoadImage(gfxdir$ + "butCPU.bmp")
 
 Global objTypeN=19	;Amount of existing objects
 
+Dim objMate(200)	;[android port] fighter whose jutsu threw it (0 = none)
 Include "menus.bb"	;includes
 Include "mh2.bb"
 Include "moves1.bb"
 Include "moves2.bb"	
 Include "bayu.bb"	;[android port] new fighter (character 11)
+Include "jutsu.bb"	;[android port] super moves of the enemy fighters
 Include "online.bb"	;[android port] multiplayer online lobby
 Include "port.bb"	;[android port] touch / multi-pad input, adventure cheats
 
@@ -1058,7 +1060,10 @@ For n=1 To zzamount
         If (zblow(n) =1 Or zblocked(n)) And zgrabbed(n)=0 And zon(n)=1 Then
 		;Add character, add another CASE call to your new function, will probably be 
 		;something like: CASE 11:DoGuyNameHere(n)
-		Select curguy(n)	
+		jg=curGuy(n)
+		If zblow(n)=1 And zCurBlow(n)=14 And portIsEnemy(jg) Then jg=1000	;[android port] jutsu of the enemies
+		Select jg
+			Case 1000:enemyJutsu(n)
 		
 			Case 1:doRyu(n)
 			Case 2:DoRash(n)
@@ -1578,7 +1583,8 @@ For n=1 To zzamount		;Draws big pictures of characters when performing super spe
 			Rect 0,y,640,10,1
 			y=y+10
 		Next	
-		DrawImage zPic(curGuy(n),20,1),zSuperX(n),zSuperY(n)
+		If zSuperDir(n)=4 And zpic_(curGuy(n),20,1) <> 0 Then DrawImage zpic_(curGuy(n),20,1),zSuperX(n),zSuperY(n) Else DrawImage zPic(curGuy(n),20,1),zSuperX(n),zSuperY(n)	;[android port] mirrored for the enemies
+		jutsuTitle(n)	;[android port]
 		
 	EndIf
 Next
@@ -2729,6 +2735,7 @@ Case 2
 					EndIf
 					If Not zBlock(nn) And shotSuper(n)=0 Then
 						zlife(nn)=zlife(nn)-shotdamage(n)
+						If shotType(n) < 61 Then jutsuGain(shotOwner(n),shotDamage(n))	;[android port]
 						zDamage#(nn)=zDamage#(nn)+shotDamage(n)
 						If zStone(nn)=0 Then
 							zFallDir(nn)=2
@@ -2850,6 +2857,7 @@ Case 4
 					EndIf
 					If Not zBlock(nn) And shotSuper(n)=0 Then
 						zlife(nn)=zlife(nn)-shotdamage(n)
+						If shotType(n) < 61 Then jutsuGain(shotOwner(n),shotDamage(n))	;[android port]
 						zDamage#(nn)=zDamage#(nn)+shotDamage(n)
 						If zStone(nn)=0 Then
 							zFallDir(nn)=4:zhit(nn)=1
@@ -4158,7 +4166,7 @@ For nn=1 To shotAmount	;object x shot collision
 Next
 
 For nn=1 To objAmount	;object x object collision
-  If Not nn=n Then
+  If nn <> n And (objMate(n)=0 Or objMate(n) <> objMate(nn)) Then	;[android port] things of one jutsu do not hit each other
 	If obj(nn) And objHurt(nn) And objHurt(n) Then
 		If xobj(n) => xobj(nn)-objSide(nn) And xobj(n) =< xobj(nn)+objSide(nn) Then 
 		If (yObj(n) => yobj(nn)-objheight(nn) And yobj(n) <= yobj(nn)) Or (yobj(n)-objheight(n) => yobj(nn)-objheight(nn) And yobj(n)-objheight(n) <= yobj(nn)) Then
@@ -4266,6 +4274,7 @@ Case  2
 					EndIf
 					If Not zBlock(nn) Then
 						zlife(nn)=zlife(nn)-objdamage(n)
+						If objMate(n)=0 Then jutsuGain(objOwner(n),objDamage(n))	;[android port]
 						zDamage#(nn)=zDamage#(nn)+objDamage(n)
 	
 						If zStone(nn)=0 Then
@@ -4331,6 +4340,7 @@ Case 4
 					EndIf
 					If Not zBlock(nn) Then
 						zlife(nn)=zlife(nn)-objdamage(n)
+						If objMate(n)=0 Then jutsuGain(objOwner(n),objDamage(n))	;[android port]
 						zDamage#(nn)=zDamage#(nn)+objDamage(n)
 						If zstone(nn)=0 Then
 							zFallDir(nn)=4

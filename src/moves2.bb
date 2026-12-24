@@ -62,7 +62,6 @@ Case 9:zCurBlow(n)=iii:remImune(n):Goto noblowseq31
 Case 11:zCurBlow(n)=ii:remImune(n):Goto noblowseq31
 Case 12:zCurBlow(n)=ii:remImune(n):Goto noblowseq31
 Case 13:zCurBlow(n)=i:remImune(n):Goto noblowseq31
-Case 14:zCurBlow(n)=ii:remImune(n):Goto noblowseq31
 Case 15:zCurBlow(n)=ii:remImune(n):Goto noblowseq31
 Case 16:zCurBlow(n)=ii:remImune(n):Goto noblowseq31
 
@@ -104,7 +103,6 @@ Case 10 	;flying claw hit
 		zHitMode(n)=0:zBlowHold(n)=8
 		zBlowDamage(n)=5:zBLowEffect(n)=1:zBlowImpact(n)=50:zBlowStillTime(n)=15:zBlowBlockTime(n)=15
 		zBlowSound(n)=rashhitSnd
-		zSuperBar(n)=0
 	EndIf
 	
 	If zBlowSeq(n) = b And zongnd(n)=1 Then	zblowseq(n)=c
@@ -162,7 +160,6 @@ Case 9:zCurBlow(n)=4:remImune(n):Goto noblowseq32
 Case 11:zCurBlow(n)=i:remImune(n):Goto noblowseq32
 Case 12:zCurBlow(n)=i:remImune(n):Goto noblowseq32
 Case 13:zCurBlow(n)=i:remImune(n):Goto noblowseq32
-Case 14:zCurBlow(n)=i:remImune(n):Goto noblowseq32
 Case 15:zCurBlow(n)=i:remImune(n):Goto noblowseq32
 Case 16:zCurBlow(n)=ii:remImune(n):Goto noblowseq32
 
@@ -185,7 +182,6 @@ Case 4 	;flying kick (straight)
 		zHitMode(n)=0:zBlowHold(n)=8
 		zBlowDamage(n)=5:zBLowEffect(n)=1:zBlowImpact(n)=50:zBlowStillTime(n)=15:zBlowBlockTime(n)=15
 		zBlowSound(n)=rashHitSnd
-		zSuperBar(n)=0
 	EndIf
 	
 	If zBlowSeq(n) = b And zongnd(n)=1 Then	zblowseq(n)=c
@@ -305,10 +301,10 @@ Case 5	;rising uppercut: claw thrust (zuspecial1), then both claws up (zspecial5
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=4:zf(n)=1
 	If zBlowSeq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0
 
-Case 7,9,14	;blade dash
+Case 7,9	;blade dash
 	a=7: b=a+7: c=b+7: d=c+7: e=d+7: f=e+8
 	zNoMove(n)=1: zNoJump(n)=1
-	dmg=8 : If zCurBlow(n)=14 Then dmg=16
+	dmg=8
 	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=10:zf(n)=1
 	If zBlowSeq(n) = a And gameSound Then PlaySound slashsnd
 	If zBlowSeq(n) => a And zBlowSeq(n) < b Then zani(n)=10:zf(n)=2:movex2(n,zBlowDir(n),3)
@@ -322,7 +318,7 @@ Case 7,9,14	;blade dash
 	EndIf
 	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=10:zf(n)=5
 	If zBlowSeq(n) => e And zBlowSeq(n) < f Then zani(n)=1:zf(n)=0
-	If zBlowSeq(n) => f Then zBlowSeq(n)=0:zBlow(n)=0:If zCurBlow(n)=14 Then zSuperBar(n)=0
+	If zBlowSeq(n) => f Then zBlowSeq(n)=0:zBlow(n)=0
 
 Case 10	;claws up
 	a=7: b=a+5: c=b+9: d=c+7
@@ -443,10 +439,10 @@ Case 5	;jumping knee
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=4:zf(n)=1
 	If zBlowSeq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0
 
-Case 7,14	;one-two: punch, turn, punch
+Case 7	;one-two: punch, turn, punch
 	a=8: b=a+7: c=b+7: d=c+9: e=d+7
 	zNoMove(n)=1: zNoJump(n)=1
-	dmg=4 : If zCurBlow(n)=14 Then dmg=9
+	dmg=4
 	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=1
 	If (zBlowSeq(n) = a Or zBlowSeq(n) = c) And zBlowStill(n)=0 Then
 		remImune(n)
@@ -458,7 +454,7 @@ Case 7,14	;one-two: punch, turn, punch
 		portHit(n,dmg,12,8,mikePunchSnd):portLine(n,0,21,39):portLine(n,0,29,42)
 	EndIf
 	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=6:zf(n)=2
-	If zBlowSeq(n) => e Then zBlowSeq(n)=0:zBlow(n)=0:If zCurBlow(n)=14 Then zSuperBar(n)=0
+	If zBlowSeq(n) => e Then zBlowSeq(n)=0:zBlow(n)=0
 
 Case 10	;knee
 	a=7: b=a+10: c=b+6
@@ -519,7 +515,6 @@ Default 	;throw spinning fire
 		dir=zface(n):y=zy(n)-zheight(n)+15
 		If zface(n)=2 Then x=zx(n)+15
 		If zface(n)=4 Then x=zx(n)-15
-		zSuperBar(n)=0
 		makeshot(n,17,x,y,dir)
 	EndIf
 	
@@ -662,7 +657,6 @@ Case 10:zCurBlow(n)=ii:remImune(n):Goto noblowseq38
 Case 11:zCurBlow(n)=i:remImune(n):Goto noblowseq38
 Case 12:zCurBlow(n)=i:remImune(n):Goto noblowseq38
 Case 13:zCurBlow(n)=i:remImune(n):Goto noblowseq38
-Case 14:zCurBlow(n)=i:remImune(n):Goto noblowseq38
 Case 15:zCurBlow(n)=i:remImune(n):Goto noblowseq38
 Case 16:zCurBlow(n)=i:remImune(n):Goto noblowseq38
 
@@ -714,7 +708,6 @@ Case 7 	;spit fire ball
 		dir=zface(n):y=zy(n)-zheight(n)+30
 		If zface(n)=2 Then x=zx(n)+28
 		If zface(n)=4 Then x=zx(n)-28
-		zSuperBar(n)=0
 		makeshot(n,19,x,y,dir)
 	EndIf
 			
@@ -756,7 +749,6 @@ Default 	;shoot
 		dir=zface(n):y=zy(n)-zheight(n)+5
 		If zface(n)=2 Then x=zx(n)+18
 		If zface(n)=4 Then x=zx(n)-18
-		zSuperBar(n)=0
 		makeshot(n,10,x,y,dir)
 		If gameSound Then PlaySound shotSnd
 		If zface(n)=2 Then x=zx(n)+25
@@ -889,7 +881,6 @@ Case 9:zCurBlow(n)=iii:remImune(n):nextBlow(n)=zCurBlow(n):Goto noblowseq42
 Case 11:zCurBlow(n)=ii:remImune(n):nextBlow(n)=zCurBlow(n):Goto noblowseq42
 Case 12:zCurBlow(n)=ii:remImune(n):nextBlow(n)=zCurBlow(n):Goto noblowseq42
 Case 13:zCurBlow(n)=i:remImune(n):nextBlow(n)=zCurBlow(n):Goto noblowseq42
-Case 14:zCurBlow(n)=ii:remImune(n):nextBlow(n)=zCurBlow(n):Goto noblowseq42
 Case 15:zCurBlow(n)=ii:remImune(n):nextBlow(n)=zCurBlow(n):Goto noblowseq42
 Case 16:zCurBlow(n)=ii:remImune(n):nextBlow(n)=zCurBlow(n):Goto noblowseq42
 
@@ -913,7 +904,6 @@ Case 1	;High Punch
 		zBlowDamage(n)=15:zBLowEffect(n)=1:zBlowImpact(n)=99:zBlowStillTime(n)=20:zBlowBlockTime(n)=25
 		zBlowSound(n)=bHitSnd
 		zani(n)=6:zf(n)=4
-		zSuperBar(n)=0
 	EndIf
 	If zBlowSeq(n) > d And zBlowSeq(n) =< e Then zani(n)=6:zf(n)=5
 	If zBlowSeq(n) > e And zBlowSeq(n) =< f Then zani(n)=6:zf(n)=6
@@ -1160,12 +1150,11 @@ Case 15	;web grab and slam: the caught player follows the hand of every frame
 	If zBlowSeq(n) => f And zBlowSeq(n) < g Then zani(n)=15:zf(n)=5
 	If zBlowSeq(n) => g Then zBlowSeq(n)=0:zBlow(n)=0
 
-Default	;jaw lunge (1, 4, 7, 9 and the super move 14)
+Default	;jaw lunge (1, 4, 7, 9)
 	a=10: b=a+6: c=b+6: d=c+10: e=d+8: f=e+6: g=f+6
 	zNoMove(n)=1: zNoJump(n)=1
 	dmg=8
 	If zCurBlow(n)=7 Or zCurBlow(n)=9 Then dmg=10
-	If zCurBlow(n)=14 Then dmg=20
 	If zBlowSeq(n) => 1 And zBlowSeq(n) < a Then zani(n)=6:zf(n)=1
 	If zBlowSeq(n) => a And zBlowSeq(n) < b Then zani(n)=6:zf(n)=2
 	If zBlowSeq(n) = b And gameSound Then PlaySound slashsnd
@@ -1180,7 +1169,7 @@ Default	;jaw lunge (1, 4, 7, 9 and the super move 14)
 	If zBlowSeq(n) => d And zBlowSeq(n) < e Then zani(n)=6:zf(n)=5
 	If zBlowSeq(n) => e And zBlowSeq(n) < f Then zani(n)=6:zf(n)=6
 	If zBlowSeq(n) => f And zBlowSeq(n) < g Then zani(n)=6:zf(n)=7
-	If zBlowSeq(n) => g Then zBlowSeq(n)=0:zBlow(n)=0:If zCurBlow(n)=14 Then zSuperBar(n)=0
+	If zBlowSeq(n) => g Then zBlowSeq(n)=0:zBlow(n)=0
 End Select
 
 End Function

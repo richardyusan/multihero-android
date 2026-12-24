@@ -609,6 +609,7 @@ Case 52: ;punching bag
 
 End Select
 
+If curGuy(n) > 29 Then jutsuReach(n)	;[android port]
 If n < 5 And curGuy(n) > 29 Then portTuneEnemy(n)	;[android port] an enemy played by a person / VS CPU
 
 End Function
@@ -848,6 +849,44 @@ Case 15	;ryu hayabusa ninja star
 	shotFramesAmount(n)=2
 	shotFrameTime(n)=2
 	shotSound(n)=slashSnd
+
+Case 61	;[android port] blade wave (shredder's jutsu)
+	shotspeed(n)=5
+	shotsize(n)=20
+	shotheight(n)=44
+	shotSide(n)=10
+	shotdamage(n)=8
+	shotHitXspeed(n)=5
+	shotHitYspeed(n)=3
+	shotFallTime(n)=45
+	shotDuration(n)=70
+	shotMaxSpeed(n)=shotSpeed(n)
+	shotChunkType(n)=20
+	shotPic(n,1)=shotImage(41)
+	shotPic_(n,1)=shotImage_(41)
+	shotPic(n,2)=shotImage(42)
+	shotPic_(n,2)=shotImage_(42)
+	shotFramesAmount(n)=2
+	shotFrameTime(n)=3
+	shotSound(n)=slashSnd
+
+Case 62	;[android port] last bullet of the thief's jutsu
+	shotspeed(n)=9
+	shotsize(n)=40
+	shotheight(n)=6
+	shotSide(n)=20
+	shotdamage(n)=14
+	shotHitXspeed(n)=7
+	shotHitYspeed(n)=3
+	shotFallTime(n)=60
+	shotDuration(n)=200
+	shotMaxSpeed(n)=shotSpeed(n)
+	shotChunkType(n)=25
+	shotTrailType(n)=1
+	shotHitTrail(n)=2
+	shotPic(n,1)=shotImage(29)
+	shotPic_(n,1)=shotImage_(29)
+	shotSound(n)=explodeSnd
 
 Case 60	;[android port] bayu's wind disc
 	shotspeed(n)=4
@@ -1453,6 +1492,35 @@ Case 52: 	;yellow Ray Impact 2
 	If chunkSeq(n) > 1 Then chunk(n)=0
 
 
+;[android port] effects of the enemies' jutsu (pictures: tools/mkfx.py)
+Case 60	;dark spike out of the floor
+	i=3
+	If chunkSeq(n) < 3 Or chunkSeq(n) > 25 Then i=1
+	If (chunkSeq(n) => 3 And chunkSeq(n) < 6) Or (chunkSeq(n) > 21 And chunkSeq(n) < 26) Then i=2
+	If chunkSeq(n) => 6 And chunkSeq(n) < 12 Then i=4
+	chunkPic(n)=ptPic(51,i):chunkPic_(n)=ptPic_(51,i)
+	If chunkSeq(n) > 28 Then chunk(n)=0
+Case 61	;lightning
+	i=1+((chunkSeq(n)/3) Mod 3)
+	chunkPic(n)=ptPic(52,i):chunkPic_(n)=ptPic_(52,i)
+	If chunkSeq(n) > 12 Then chunk(n)=0
+Case 62	;dust
+	i=1+(chunkSeq(n)/5) : If i > 3 Then i=3
+	chunkPic(n)=ptPic(53,i):chunkPic_(n)=ptPic_(53,i)
+	If chunkSeq(n) > 14 Then chunk(n)=0
+Case 63	;acid splash
+	i=1+(chunkSeq(n)/5) : If i > 3 Then i=3
+	chunkPic(n)=ptPic(54,i):chunkPic_(n)=ptPic_(54,i)
+	If chunkSeq(n) > 14 Then chunk(n)=0
+Case 64	;claw cut
+	i=1+(chunkSeq(n)/3) : If i > 3 Then i=3
+	chunkPic(n)=ptPic(55,i):chunkPic_(n)=ptPic_(55,i)
+	If chunkSeq(n) > 8 Then chunk(n)=0
+Case 65	;pillar of fire
+	i=2 : If chunkSeq(n) < 4 Or chunkSeq(n) > 16 Then i=1
+	chunkPic(n)=ptPic(11,i):chunkPic_(n)=ptPic(11,i)
+	If chunkSeq(n) > 20 Then chunk(n)=0
+
 Case 40:a=10	;tutorial 1 - double jump
 	
 	message=1 : messageN=n
@@ -1700,6 +1768,7 @@ End Function
 Function objData(n,e)
 
 objHitChunk(n)=5
+objMate(n)=0
 objNoGrav(n)=0
 objTrailType(n)=0
 objSuper(n)=0
@@ -2794,5 +2863,7 @@ If n=31 Then
 	zpic_(n,5,i)=zpic_(n,4,1)
 	Next
 EndIf
+
+If zpic(n,20,1)=0 And portIsEnemy(n) Then zpic(n,20,1)=jutsuPic(n,2):zpic_(n,20,1)=jutsuPic(n,4)	;[android port]
 
 End Function

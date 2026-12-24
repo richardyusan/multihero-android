@@ -3,7 +3,7 @@
 // and backend selection.
 //
 // online.cfg (bundled with the assets, can be overridden by a copy in the app's data folder):
-//   backend = auto | demo | relay | worker | eos
+//   backend = auto | demo | relay | worker
 //             auto: "worker" when "server" is a web address (https://...), "relay" for a
 //             plain host name, "demo" when no server is set
 //   server  = https://multihero-server.example.workers.dev   (worker backend, web build)
@@ -11,7 +11,6 @@
 //   port    = 7777
 //   name    = player name (default: random "player1234", remembered in online_name.txt)
 //   max_players = 4
-//   eos_*   = Epic Online Services settings (see docs/ONLINE.md)
 // online.local.cfg (not in git) is read afterwards and overrides single keys.
 #include "net.h"
 #include "rollback.h"
@@ -31,11 +30,10 @@
 NetBackend *net_create_demo();
 NetBackend *net_create_relay();
 NetBackend *net_create_worker();  // nullptr outside the web build (needs the browser's WebSocket)
-NetBackend *net_create_eos();   // nullptr when built without MH_WITH_EOS
 bool net_worker_ask_code();     // "enter room code" was chosen (native builds, net_worker.cpp)
 
 // The backend is deleted only by NetShutdown, never by the static destructors at exit: other
-// files' globals (the worker's socket queues, the EOS platform) may already be gone by then.
+// files' globals (the worker's socket queues) may already be gone by then.
 struct NetHolder {
   NetBackend *p = nullptr;
   NetBackend *get() const { return p; }
@@ -50,14 +48,7 @@ void bb_netplaysend(int frame, int mask);
 
 int64_t net_now_ms() { return plat_ms(); }
 
-// Services that live for the whole process (EOS) register a tick here; it runs every frame
-// (bb_flip) while no backend is active, so pending requests such as "leave lobby" still finish.
-void (*g_net_background_tick)() = nullptr;
 void (*g_plat_low_latency)(bool on) = nullptr;   // set by the OS backend (Android: Wi-Fi low latency mode)
-void net_background_tick() {
-  if (!g_net && g_net_background_tick) g_net_background_tick();
-}
-
 static std::string trim(const std::string &s) {
   size_t a = s.find_first_not_of(" \t\r\n"), b = s.find_last_not_of(" \t\r\n");
   return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
@@ -78,8 +69,8 @@ static void load_config_file(NetConfig &c, const char *file) {
   bb_closefile(f);
 }
 
-// online.cfg is public (in git); online.local.cfg holds private values such as the EOS client
-// secret, is not committed (.gitignore) and overrides online.cfg key by key.
+// online.cfg is public (in git); online.local.cfg holds values of your own that should not be
+// published, is not committed (.gitignore) and overrides online.cfg key by key.
 static NetConfig load_config() {
   NetConfig c;
   load_config_file(c, "online.cfg");
@@ -115,13 +106,7 @@ static std::string load_player_name(const NetConfig &c) {
   return n;
 }
 
-NetBackend *net_create_backend(const std::string &kindIn, std::string &note) {
-  std::string kind = kindIn;
-  if (kind == "eos") {
-    if (NetBackend *b = net_create_eos()) return b;
-    note = "epic sdk not built in - using demo";
-    kind = "demo";
-  }
+NetBackend *net_create_backend(const std::string &kind, std::string &note) {
   if (kind == "worker" || kind == "cloudflare") {
     if (NetBackend *b = net_create_worker()) return b;
     note = "online servers not available - using demo";
@@ -139,7 +124,7 @@ NetBackend *net_create_backend(const std::string &kindIn, std::string &note) {
 static NetBackend *net() { return g_net.get(); }
 static bool idx_ok(int i, size_t n) { return i >= 1 && (size_t)i <= n; }
 
-// backend chosen in the lobby (NetSwitch "eos" / "worker"); empty = the one of online.cfg
+// backend chosen by the menus (NetSwitch / NetChoose); empty = the one of online.cfg
 static std::string g_kind_override, g_kind;
 
 int bb_netinit() {
@@ -148,6 +133,7 @@ int bb_netinit() {
   NetConfig cfg = load_config();
   std::string kind = bb_lower(cfg.get("backend", "auto"));
   if (!g_kind_override.empty()) kind = g_kind_override;
+  if (kind == "eos") kind = "auto";   // an online.cfg from before 1.11 (Epic online was removed)
   if (kind == "auto") {
     std::string srv = bb_lower(cfg.get("server"));
     if (srv.empty()) kind = "demo";
@@ -247,7 +233,7 @@ int bb_netrecvsender() { return g_last_sender; }
 
 // ------------------------------------------------------------------ servers / name / backend
 BStr bb_netkind() { return net() ? g_kind : ""; }
-// switch the lobby to another backend ("eos", "worker"; "" = the one of online.cfg)
+// switch the lobby to another backend ("worker", "demo", ...; "" = the one of online.cfg)
 void bb_netswitch(const BStr &kind) {
   bb_netshutdown();
   g_kind_override = bb_lower(kind);
@@ -255,13 +241,6 @@ void bb_netswitch(const BStr &kind) {
 }
 // the next NetInit uses this backend ("" = the one of online.cfg)
 void bb_netchoose(const BStr &kind) { g_kind_override = bb_lower(kind); }
-int bb_nethaseos() {
-#ifdef MH_WITH_EOS
-  return 1;
-#else
-  return 0;
-#endif
-}
 // 1 = the lobby draws its own server / name / room code buttons (the web page has a bar for them)
 int bb_netnativeui() {
 #ifdef __EMSCRIPTEN__
@@ -294,7 +273,7 @@ void bb_netsethero(int hero) { if (net()) net()->setHero(hero); }
 int bb_netallextended() {
   auto n = net();
   if (!n || !n->supportsHeroes() || n->members.empty()) return 0;
-  for (auto &m : n->members) if (!m.me && !m.bot && !m.ext) return 0;
+  for (auto &m : n->members) if (!m.me && !m.bot && m.ext < 2) return 0;
   return n->supportsExtended() ? 1 : 0;
 }
 int bb_netmyhero() { return net() ? net()->myHero : 0; }
@@ -309,7 +288,7 @@ int bb_netmatchlives() { return net() && net()->matchLives >= 1 ? net()->matchLi
 // and only the players' buttons travel over the network: each frame a player sends the input
 // it will use "delay" frames later, and nobody simulates frame F before it has the input of
 // every human player for F. Messages ("I<token>:<frame>,<mask>" and "C<token>:<frame>,<sum>")
-// go through NetBackend::sendGame, so it works with every backend (Epic P2P, VPS relay).
+// go through NetBackend::sendGame, so it works with every backend (online servers, VPS relay).
 namespace {
 struct NetPlay {
   bool on = false;

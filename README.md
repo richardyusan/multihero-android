@@ -22,6 +22,7 @@
   <img src="docs/screenshots/lobby.png" width="49%" alt="Multiplayer online lobby">
   <img src="docs/screenshots/room.png" width="49%" alt="Online room with ready status">
   <img src="docs/screenshots/online_match.png" width="49%" alt="Online match (Android vs web player)">
+  <img src="docs/screenshots/jutsu.png" width="49%" alt="Jutsu of an enemy fighter">
   <img src="docs/screenshots/cheats.png" width="49%" alt="Cheats page">
 </p>
 
@@ -39,7 +40,9 @@
 - **MULTIPLAYER ONLINE**: real-time online VS matches for up to 4 players on **4 online servers** (Asia Tenggara,
   Asia Timur, US, Eropa) – the same rooms as the web version and MultiHero Online for PC; public rooms, private rooms
   with a code, character choice, stage choice with pictures, READY, START, every player's connection and ping during
-  the match. The **epic online** button switches to the Epic Online Services lobby ([docs/ONLINE.md](docs/ONLINE.md))
+  the match ([docs/ONLINE.md](docs/ONLINE.md))
+- **Enemy fighters** (Options > use enemies, or CHEATS): play as 12 enemies in Adventure, VS and online, each with an own
+  **jutsu** (super move) – and **BAYU**, an original fighter of this port
 - **Several gamepads** (Bluetooth/USB): the first pad used is player 1, the second player 2, up to 4 – local VS and
   Adventure with friends; players 2-4 move their menu pointer with their pad. Hardware keyboards work too
 - Crisp "sharp bilinear" scaling with OpenGL ES 2, low-latency audio via AAudio
@@ -76,10 +79,10 @@ More detail in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Toolchain versions,
 | `tools/` | `bb2cpp.py` transpiler, asset preparation, icon and font generators |
 | `runtime/` | Portable Blitz 2D runtime + Android, web (WebAssembly) and Linux backends |
 | `web/` | Browser page (`shell.html`) and a Windows launcher for the web build |
-| `runtime/net/` | Online backends: offline demo, VPS relay client, Epic Online Services (Lobby + P2P) |
+| `runtime/net/` | Online backends: online servers (Cloudflare Worker rooms), VPS relay client, offline demo; rollback netcode |
 | `runtime/decls/` | `.decls` files declaring native functions callable from Blitz (`Net*`, `PortScreen`) |
 | `server/` | Lobby/relay server for a VPS (Python, no dependencies), systemd unit, test player |
-| `config/` | `online.cfg` – which online backend / server the game uses (bundled into the APK); private `online.local.cfg` for EOS credentials (not in git, see `.example`) |
+| `config/` | `online.cfg` – which online backend / server the game uses (bundled into the APK); a private `online.local.cfg` can override it (not in git) |
 | `android/` | `AndroidManifest.xml`, the small Java activity (immersive full screen), launcher icons |
 | `game/` | Put the original game data here (not included, see [game/README.md](game/README.md)) |
 | `scripts/` | `test_linux.sh` – headless build and smoke test |
@@ -163,9 +166,6 @@ Main menu → **MULTIPLAYER ONLINE** opens the lobby of the **online servers** (
 the PC version, 4 servers to choose from, public rooms and private rooms with a code. Buttons at the bottom:
 
 - **server** – choose Server 1–4 (ping and players online for each)
-- **epic online** – switch to the **Epic Online Services** lobby (P2P through Epic, no Epic account needed;
-  needs the EOS SDK at build time (`tools/setup_eos.py`) and credentials in `config/online.local.cfg`;
-  arm64 and x86_64 phones) – **online servers** switches back
 - **name** – the name the others see
 
 Other backends for `config/online.cfg`: **relay** (your own server, `server/lobby_server.py` on a VPS, see

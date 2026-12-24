@@ -849,7 +849,7 @@ class NetWorker : public NetBackend {
           m->hero = I(3);
           m->ready = I(4) != 0;
           m->ping = pathPing(I(5));
-          m->ext = I(6) != 0;
+          m->ext = I(6);
         }
       }
     } else if (k == "R") {                        // stage / lives from the host
@@ -924,7 +924,7 @@ class NetWorker : public NetBackend {
     const NetMember *m = me();
     bool r = m && m->ready;
     sendNow("{\"k\":\"hi\",\"n\":" + json_str(playerName) + ",\"h\":" + std::to_string(myHero) +
-            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) + ",\"x\":1}");
+            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) + ",\"x\":2}");
     nextHello_ = net_now_ms() + 3000;
   }
   void sendRoom() {

@@ -11,3 +11,4 @@ PortCheat%(id%)            ; switches from the main menu: 1 = infinite health, 2
 PortSetCheat(id%, on%)     ; switch an adventure cheat on/off (saved), same as the touch pills
 PortResizeImage%(image%, w%, h%) ; new image: the picture scaled to w x h (thumbnails)
 PortFitImage%(image%, w%, h%) ; new image: a sprite (black = transparent) shrunk to fit w x h, never enlarged
+PortBigImage%(image%, w%, h%) ; new image: a sprite enlarged (whole number) to at most w x h with a white outline

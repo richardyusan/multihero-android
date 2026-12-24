@@ -6,7 +6,7 @@
 NetInit%()                 ; read online.cfg, create the backend and connect; 1 = ok
 NetShutdown()              ; disconnect (called when leaving the online menu)
 NetUpdate()                ; process network traffic - call once per frame
-NetBackendName$()          ; "demo", "vps relay", "epic p2p"
+NetBackendName$()          ; "demo", "vps relay", "online servers"
 NetStatus$()               ; "offline", "connecting", "online", "in room", "starting", "in match", "error"
 NetError$()                ; last error message, "" if none
 NetPlayerName$()           ; local player name
@@ -50,10 +50,10 @@ NetSendGame(data$)         ; send to everybody else in the room
 NetRecvGame$()             ; next received message, "" if none
 NetRecvSender%()           ; slot of the sender of the last NetRecvGame$() message
 
-; ---- character / stage choice in the room (Epic and demo backends)
+; ---- character / stage choice in the room (every backend except the VPS relay)
 NetHeroSupported%()        ; 1 = players can pick their character in the room
 NetSetHero(hero%)          ; my character (id of curGuy), shared with the room
-NetAllExtended%()          ; 1 = every member's version knows the fighters above 10 (since 1.9)
+NetAllExtended%()          ; 1 = every member's version has the same fighters above 10 (since 1.11)
 NetMyHero%()
 NetMemberHero%(i%)         ; character of member i, 0 = not chosen
 NetSetMap(map%)            ; host: stage for the match, 0 = random
@@ -89,10 +89,9 @@ NetPlaySlotPing%(slot%)    ; ping shown for that player in ms, -1 = unknown / ho
 NetPlaySlotName$(slot%)    ; player name of that slot (frozen when the match started)
 
 ; ---- servers, player name, backend choice (lobby of the native builds)
-NetKind$()                 ; "worker" (cloudflare servers), "eos", "relay", "demo"; "" = not connected
-NetSwitch(kind$)           ; reconnect the lobby with another backend: "eos", "worker", "" = online.cfg
+NetKind$()                 ; "worker" (cloudflare servers), "relay", "demo"; "" = not connected
+NetSwitch(kind$)           ; reconnect the lobby with another backend: "worker", "relay", "demo", "" = online.cfg
 NetChoose(kind$)           ; the next NetInit uses this backend ("" = online.cfg)
-NetHasEos%()               ; 1 = this build has Epic Online Services
 NetNativeUi%()             ; 1 = the lobby draws server / name / code buttons (0 in the web build: page bar)
 NetAskCode%()              ; 1 (once) = "enter room code" was chosen in the room list
 NetJoinCode(code$)         ; join a room by its code (4-8 letters/digits)

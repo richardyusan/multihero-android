@@ -8,7 +8,7 @@
 // Backends shipped:
 //   NetDemo   (net_demo.cpp)  - offline simulation with fake rooms and bots, for UI testing
 //   NetRelay  (net_relay.cpp) - TCP client for server/lobby_server.py (e.g. an Oracle Cloud free VPS)
-//   NetEos    (net_eos.cpp)   - Epic Online Services (Lobby + P2P) skeleton, needs the EOS SDK
+//   NetWorker (net_worker.cpp) - rooms of the Cloudflare Worker (https://github.com/richardyusan/multihero-server)
 #pragma once
 #include <cstdint>
 #include <cstdlib>
@@ -46,7 +46,7 @@ struct NetMember {
   bool bot = false;        // simulated player (demo backend): played by the CPU in a match
   int ping = -1;
   int hero = 0;            // chosen character, 0 = not chosen / not supported
-  bool ext = false;        // this player's version knows the fighters above 10 (1.9+)
+  int ext = 0;             // fighters above 10 this version knows: 1 = 1.9 / 1.10, 2 = with the jutsu of 1.11
 };
 
 struct NetConfig {
