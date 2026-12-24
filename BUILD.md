@@ -155,6 +155,18 @@ are signed with this key.
   saves) before installing a new build.
 - Never commit it: `*.keystore` and `*.jks` are in `.gitignore`.
 
+### Signing on GitHub
+
+The workflow **sign release** (`.github/workflows/sign-release.yml`) signs an APK without the PC that has the key.
+
+1. Once: store the keystore as repository secret `KEYSTORE_BASE64` (Settings > Secrets and variables > Actions).
+   Never commit the file. If it has another password than the default, add the secret `KEYSTORE_PASSWORD`.
+2. Actions > sign release > Run workflow with an empty tag checks the key and changes nothing.
+3. Make a draft release, attach `MultiHero-<version>-unsigned.apk` (`build/android/aligned.apk`), run the workflow with
+   the tag of the draft. The signed APK replaces the unsigned one; then publish the release.
+
+The workflow refuses any key that is not the one of the published releases.
+
 ### Your own release key
 
 ```bash

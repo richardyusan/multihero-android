@@ -1,0 +1,74 @@
+# Signs the APK of a release with the MultiHero key.
+#
+# Needs the repository secret KEYSTORE_BASE64 (multihero.keystore as base64), see BUILD.md "Signing".
+# Started by hand only: Actions > sign release > Run workflow.
+#   tag empty        checks that the secret holds the right key, changes nothing
+#   tag = v.1.11.3   takes the *-unsigned.apk attached to that release (a draft works too), signs it,
+#                    attaches the signed APK and removes the unsigned one
+name: sign release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of the release with an *-unsigned.apk (empty = only check the key)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency: sign-release
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      KEY_ALIAS: multihero
+      # certificate of all published releases: with another key nobody could update
+      CERT_SHA256: 83edac5d804c8954733470359dafb9ec125d05463f39e272b0d4f575df311202
+    steps:
+      - name: Get the unsigned APK
+        if: inputs.tag != ''
+        run: |
+          mkdir apk
+          gh release download "$TAG" --pattern '*-unsigned.apk' --dir apk
+          test "$(ls apk | wc -l)" = 1 || { echo "::error::The release must have exactly one *-unsigned.apk"; exit 1; }
+
+      - name: Check the key and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KS="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$KS"' EXIT
+          test -n "$KEYSTORE_BASE64" || { echo "::error::The secret KEYSTORE_BASE64 is missing"; exit 1; }
+          export KS_PASS="${KEYSTORE_PASSWORD:-multihero}"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$KS" || { echo "::error::KEYSTORE_BASE64 is not valid base64"; exit 1; }
+          got=$(keytool -exportcert -keystore "$KS" -storepass:env KS_PASS -alias "$KEY_ALIAS" | sha256sum | cut -d' ' -f1) || { echo "::error::The keystore cannot be opened (wrong file or password)"; exit 1; }
+          test "$got" = "$CERT_SHA256" || { echo "::error::This is not the key of the published releases (certificate $got)"; exit 1; }
+          echo "The key is the one of the published releases." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -z "$TAG" ]; then exit 0; fi
+
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          in=$(ls apk/*-unsigned.apk)
+          out="${in%-unsigned.apk}.apk"
+          "$BT/zipalign" -p -f 4 "$in" aligned.apk
+          "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KS_PASS \
+            --v4-signing-enabled false --out "$out" aligned.apk
+          certs=$("$BT/apksigner" verify --print-certs "$out")
+          case "$certs" in *"$CERT_SHA256"*) ;; *) echo "::error::The signed APK has the wrong certificate"; exit 1;; esac
+          rm "$in"
+          { echo "Signed: $(basename "$out")"; sha256sum "$out"; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach the signed APK
+        if: inputs.tag != ''
+        run: |
+          gh release upload "$TAG" apk/*.apk --clobber
+          name=$(basename apk/*.apk .apk)
+          gh release delete-asset "$TAG" "$name-unsigned.apk" --yes
