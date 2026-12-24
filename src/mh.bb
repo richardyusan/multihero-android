@@ -1061,9 +1061,13 @@ For n=1 To zzamount
 		;Add character, add another CASE call to your new function, will probably be 
 		;something like: CASE 11:DoGuyNameHere(n)
 		jg=curGuy(n)
-		If zblow(n)=1 And zCurBlow(n)=14 And portIsEnemy(jg) Then jg=1000	;[android port] jutsu of the enemies
+		If zblow(n)=1 And portIsEnemy(jg) Then	;[android port] jutsu and up + special of the enemies: jutsu.bb
+			If zCurBlow(n)=14 Then jg=1000
+			If zCurBlow(n)=5 And n < 5 And jg <> 51 Then jg=1001
+		EndIf
 		Select jg
 			Case 1000:enemyJutsu(n)
+			Case 1001:enemyRise(n)
 		
 			Case 1:doRyu(n)
 			Case 2:DoRash(n)
@@ -3689,6 +3693,7 @@ Case 2
 							zBlowStillSeq(n)=zBlowStillSeq(n)
 						Else
 							zBlowStill(n)=1: zBlowStillSeq(n)=0
+							jutsuPause(n)	;[android port]
 						EndIf
 						zBlockLife(n)=zBlockLife(n)+10
 						If zblockLife(n) > zblockfull(n) Then zblockLife(n)=zblockfull(n)
@@ -3743,6 +3748,7 @@ Case 2
 							If zLife(nn) < 1 Then zScore(n)=zScore(n)+1
 							If gameSound =1 Then PlaySound zBlowSound(n)
 						EndIf
+						If jutsuAll(n) Then Goto tryz1	;[android port] hits everybody at once
 						Goto BlowDone
 				 	End If
 				Next
@@ -3780,6 +3786,7 @@ Case 4
 					zBlowStillSeq(n)=zBlowStillSeq(n)
 				Else
 					zBlowStill(n)=1: zBlowStillSeq(n)=0
+					jutsuPause(n)	;[android port]
 				EndIf
 				zBlockLife(n)=zBlockLife(n)+10
 				If zblockLife(n) > zblockfull(n) Then zblockLife(n)=zblockfull(n)
@@ -3834,6 +3841,7 @@ Case 4
 					If zLife(nn) < 1 Then zScore(n)=zScore(n)+1
 					If gameSound =1 Then PlaySound zBlowSound(n)
 				EndIf
+				If jutsuAll(n) Then Goto tryz2	;[android port]
 				Goto BlowDone
 			End If
 		Next

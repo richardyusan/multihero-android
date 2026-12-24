@@ -46,7 +46,8 @@ struct NetMember {
   bool bot = false;        // simulated player (demo backend): played by the CPU in a match
   int ping = -1;
   int hero = 0;            // chosen character, 0 = not chosen / not supported
-  int ext = 0;             // fighters above 10 this version knows: 1 = 1.9 / 1.10, 2 = with the jutsu of 1.11
+  int ext = 0;             // fighters above 10 this version knows: 1 = 1.9 / 1.10, 2 = with the jutsu of 1.11,
+                           // 3 = with the rising attacks of 1.11.2
 };
 
 struct NetConfig {

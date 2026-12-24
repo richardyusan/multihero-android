@@ -20,7 +20,7 @@
 ; Rules for new code here: the same as for all moves (online play simulates frames twice): no
 ; MilliSecs, no buttons, nothing that is loaded or saved. Rand is fine.
 ;=============================================================================
-Dim juX#(30),juMoved(30),juFY(30),juSX#(30),juN(30),juT(30),juPX(30,12),juPY(30,12)
+Dim juX#(30),juMoved(30),juFY(30),juSX#(30),juN(30),juT(30),juPX(30,12),juPY(30,12),juPauses(30),juPauseSeq(30)
 
 Function enemyJutsu(n)
 zFace(n)=zBlowDir(n)
@@ -762,6 +762,167 @@ If s => c And s < d Then
 EndIf
 If s => d Then zani(n)=6:zf(n)=3
 If s => e Then juEnd(n)
+End Function
+
+;----------- up + special ---------------------------------------------------------------------------
+; The rising attack every normal fighter has: up through thin platforms, a little forward, once per
+; jump (the move only ends on the floor), about 80 pixels high. For the fighters in the slots 1-4; the
+; enemies of the adventure keep what they did before, and gray ninja has the sword spin of gaiden.
+Function enemyRise(n)
+zFace(n)=zBlowDir(n)
+zBlowEffect(n)=0 : zBlowStill(n)=0
+zBlowSeq(n)=zBlowSeq(n)+1
+s=zBlowSeq(n) : g=curGuy(n)
+a=5 : b=a+24 : k=s-a
+zNoJump(n)=1:zjump(n)=0:zJumping(n)=0
+zchunkType(n)=20
+s1=juSide(n)
+x=Int(zx(n)) : y=Int(zy(n))
+
+If s < a Then			;crouches, or gathers himself in the air
+	If s=1 Then remImune(n)
+	zNoMove(n)=1:zNoGrav(n)=1
+	juRisePic(n,g,-1)
+	Return
+EndIf
+
+If s < b Then
+	If s = a Then juRiseStart(n,g,x,y)
+	ztopspeed(n)=1
+	zNoGrav(n)=1:zantiplat(n)=1
+	v#=5
+	If k > 7 Then v=3.5
+	If k > 15 Then v=1.5
+	movey(n,-v)
+	movex2(n,zBlowDir(n),1)
+	juRisePic(n,g,k)
+	Select g
+		Case 30			;pig: rolls upwards like a ball
+			juHit(n,4,9,smashSnd):juPush(n,1.5,3,40,3)
+			juLine(n,x,34,5):juLine(n,x,38,15):juLine(n,x,34,26):juLine(n,x,26,36)
+		Case 31			;alien: leaps with the claw stretched out
+			If k Mod 6 = 0 Then makechunk(n,x-s1*14,y,2,63)
+			juHit(n,9,99,slashSnd):juPush(n,3,4,50,6)
+			portLine(n,0,34,40):portLine(n,0,48,33):portLine(n,0,30,24):portLine(n,-10,30,12)
+		Case 32			;foot clan: rising high kick
+			juHit(n,9,99,mikeKickSnd):juPush(n,2,5,54,6)
+			portLine(n,0,22,54):portLine(n,0,24,43):portLine(n,0,24,32):portLine(n,-6,26,16)
+		Case 33			;shredder: claw thrust, then both claws up
+			If k Mod 8 = 2 Then makechunk(n,x+s1*18,y+4,zFace(n),64)
+			juHit(n,5,11,slashSnd):juPush(n,1.5,4,46,5)
+			portLine(n,-4,32,18):portLine(n,0,32,32):portLine(n,0,28,46):portLine(n,0,16,62)
+		Case 34			;thug: jumping knee
+			juHit(n,9,99,kickSnd):juPush(n,3,5,54,8):zchunkType(n)=10
+			portLine(n,-4,22,14):portLine(n,0,20,26):portLine(n,0,18,40)
+		Case 35			;red horns: a flame lifts him
+			makechunk(n,x+Rand(-10,10),y+Rand(0,8),2,24)
+			juHit(n,3,8,fireHitSnd):juPush(n,1,3,40,3):zchunkType(n)=7
+			juLine(n,x,34,0):juLine(n,x,34,12):juLine(n,x,30,26):juLine(n,x,24,42)
+		Case 38			;bowser: heavy leap
+			juHit(n,12,99,marioFierceSnd):juPush(n,4,4,56,8)
+			juLine(n,x,70,10):juLine(n,x,66,26):juLine(n,x,54,42):juLine(n,x,40,56)
+		Case 39,42		;thief, joker: thrown up by an explosion under the feet
+			If k < 7 Then
+				juHit(n,10,99,explodeSnd):juPush(n,4,5,56,6):zchunkType(n)=26
+				juLine(n,x,64,0):juLine(n,x,60,-10+k*5):juLine(n,x,50,14):juLine(n,x,30,30)
+			EndIf
+			If k < 14 And k Mod 2 = 0 Then makechunk(n,x+Rand(-5,5),y+4,2,28)
+		Case 40			;turtle: the spinning shell shoots up
+			If k Mod 4 = 0 Then makechunk(n,x,y+2,2,28)
+			juHit(n,4,8,tucupSnd):juPush(n,1,3,40,3)
+			juLine(n,x,24,3):juLine(n,x,26,9):juLine(n,x,22,15)
+		Case 44			;venom: claw from below
+			If k = 3 Then makechunk(n,x+s1*22,y+2,zFace(n),64)
+			juHit(n,11,99,slashSnd):juPush(n,2,5,54,8)
+			If k < 6 Then portLine(n,0,46,36):portLine(n,0,43,49):portLine(n,0,32,61) Else portLine(n,-4,26,30):portLine(n,0,22,49):portLine(n,0,22,62):portLine(n,0,17,75)
+	End Select
+	If zHitHead(n)=1 Then zBlowSeq(n)=b
+	Return
+EndIf
+
+zani(n)=4:zf(n)=1		;falls: may steer, can not attack before he stands
+ztopspeed(n)=1
+If zongnd(n)=1 Or s > b+90 Then zBlowSeq(n)=0:zBlowSeq2(n)=0:zBlow(n)=0
+End Function
+
+;picture of the rising attack, k = pictures since the take-off (-1 = before it)
+Function juRisePic(n,g,k)
+z1=4 : z2=1
+Select g
+	Case 30
+		z1=3
+		If k => 0 Then
+			z1=2
+			Select (k/3) Mod 5
+				Case 0:z2=5
+				Case 1:z2=6
+				Case 2:z2=7
+				Case 3:z2=4
+				Case 4:z2=2
+			End Select
+		EndIf
+	Case 31
+		z1=14 : If k => 3 Then z2=2
+	Case 32
+		z1=14 : z2=2 : If k => 2 Then z2=3
+	Case 33
+		z1=3
+		If k => 0 Then z1=7
+		If k => 6 Then z1=10:z2=5
+	Case 34
+		z1=3
+		If k => 0 Then z1=9
+		If k > 15 Then z1=5:z2=1+(((k-16)/2) Mod 4)
+	Case 35
+		z1=6
+	Case 39
+		z1=6 : z2=2
+	Case 40
+		z1=6 : If k => 0 Then z2=3+((k/3) Mod 3)
+	Case 42
+		z1=6 : z2=6 : If k => 0 Then z1=10:z2=8
+	Case 44
+		z1=14
+		If k => 0 Then z2=2
+		If k => 2 Then z2=3
+		If k => 6 Then z1=7:z2=1
+End Select
+zani(n)=z1:zf(n)=z2
+End Function
+
+;dust, fire or smoke and the sound of the take-off
+Function juRiseStart(n,g,x,y)
+Select g
+	Case 32:makechunk(n,x,y-8,2,26):juSnd(shurikenSnd)
+	Case 35
+		juSnd(fireHitSnd)
+		q=juGround(x,y) : If q > 0 And q < y+30 Then makechunk(n,x,q+2,2,65)
+	Case 39,42
+		juSnd(explodeSnd) : quake=1 : quakeSeq=0
+		makechunk(n,x-12,y+2,2,26):makechunk(n,x+12,y+2,2,26)
+		If zongnd(n)=1 Then makechunk(n,x,y+2,2,30)
+	Default
+		juSnd(blowSnd)
+		If zongnd(n)=1 Then makechunk(n,x-14,y+1,2,62):makechunk(n,x+14,y+1,2,62)
+End Select
+End Function
+
+;hits everybody he reaches at once (the engine finds one fighter per picture)
+Function jutsuAll(n)
+If curGuy(n) < 11 Then Return 0
+If zCurBlow(n)=14 Then Return 1
+If zCurBlow(n)=5 And n < 5 And curGuy(n) <> 51 Then Return 1
+Return 0
+End Function
+
+;A hit stops the attacker for a moment. With a crowd around him one stop followed the other and the
+;move never ended: after four of them the fighters of this port just go on.
+Function jutsuPause(n)
+If curGuy(n) < 11 Then Return
+If zBlowSeq(n) < juPauseSeq(n) Then juPauses(n)=0	;a new move
+juPauseSeq(n)=zBlowSeq(n)
+juPauses(n)=juPauses(n)+1
+If juPauses(n) > 4 Then zBlowStill(n)=0
 End Function
 
 ;----------- pictures, names and reach -------------------------------------------------------------

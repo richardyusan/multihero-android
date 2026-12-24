@@ -6,6 +6,19 @@
 - New screenshots: menu, Adventure, character select, VS, controls, cheats page, unlock, online lobby, room and an
   online match (Android vs a web player on Server 3).
 
+## 1.11.2 – 2026-12-24
+- **UP + SPECIAL is a real rising attack for every enemy fighter now**, as for the normal characters: about 88 pixels up
+  (heroes 59-82), through thin platforms, from the floor or in the air, steerable, once per jump. Before, pig, red horns,
+  thief, turtle and joker did not leave the floor at all and foot clan, alien, shredder, thug and venom only a little.
+  Each has its own version (`enemyRise` in `src/jutsu.bb`). Gray ninja keeps his sword spin (82 pixels). The enemies you
+  meet in Adventure are unchanged; CPU opponents in VS can use it to get back on the stage.
+- **Fixed: bayu's whirlwind could hang the match** when several fighters were caught in it. Every hit stops the attacker
+  for a moment and only one fighter could be hit per picture, so with a crowd the stops never ended. The jutsu now runs on
+  and hits everybody in it at once; it always takes the same time. Other moves of bayu and the enemy fighters stop at
+  most four times.
+- Online: enemy fighters and bayu need 1.11.2 on every phone of the room (their moves changed).
+- versionCode 14, versionName 0.96-android1.11.2.
+
 ## 1.11.1 – 2026-12-24
 - **Touch controls no longer cover the picture on tablets** (found on a Redmi Pad 2, 11 inch 16:10). Buttons are now
   measured in millimetres instead of a share of the screen height, so they are thumb-sized on a tablet too. Where the

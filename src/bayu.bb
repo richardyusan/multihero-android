@@ -20,6 +20,7 @@ End Select
 zFace(n)=zBlowDir(n)
 zBlowEffect(n)=0
 
+	If zCurBlow(n)=14 Then zBlowStill(n)=0	;the jutsu runs on, no matter how many are caught in it
 	If zBlowStill(n)=1 Then
 		zBlowStillSeq(n)=zBlowStillSeq(n)+1
 		If zBlowStillSeq(n) > zBlowStillTime(n) Then zBlowStill(n)=0
@@ -27,6 +28,7 @@ zBlowEffect(n)=0
 	EndIf
 
 zBlowSeq(n)=zBlowSeq(n)+1
+fresh=1		;0 = the move stands still after a hit: this picture was already worked on
 .noBlowSeq11
 zchunkType(n)=20
 
@@ -173,7 +175,8 @@ Case 14	;whirlwind (jutsu)
 		zHitMode(n)=2:zHitSpeed#(n)=1:zHitUpSpeed#(n)=2:zHitTime(n)=40:zBlowHold(n)=4
 		If zBlowSeq(n) => b-8 Then
 			zBlowDamage(n)=10:zHitSpeed#(n)=7:zHitUpSpeed#(n)=4:zHitTime(n)=60
-			If zBlowSeq(n) = b-8 Then remImune(n):zBlowImpact(n)=99
+			zBlowImpact(n)=99
+			If zBlowSeq(n) = b-8 And fresh=1 Then remImune(n)
 		EndIf
 	EndIf
 	If zBlowSeq(n) => b And zBlowSeq(n) < c Then zani(n)=4:zf(n)=1

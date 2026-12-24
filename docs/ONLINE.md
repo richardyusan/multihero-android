@@ -175,7 +175,7 @@ Since v1.4.0 the match after START is played **online in real time**: every play
 own fighter on their own phone and sees the others move.
 
 **In the room**: tap **[change]** under your name to open the fighter grid and pick a character
-(bayu and the enemy fighters need 1.11 on every phone in the room); the host taps **LIVES** (1–9) and **STAGE** (one of the 15 VS stages or *random*). When the
+(bayu and the enemy fighters need 1.11.2 on every phone in the room); the host taps **LIVES** (1–9) and **STAGE** (one of the 15 VS stages or *random*). When the
 host presses START (everybody READY) all phones load the same stage. Rules online: death match,
 items on, no team attack. During the match the bottom centre shows your slot and the ping (bars +
 ms). ESC (the ESC button) twice leaves the match; the CPU then plays on for you.
