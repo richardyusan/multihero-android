@@ -1061,13 +1061,19 @@ For n=1 To zzamount
 		;Add character, add another CASE call to your new function, will probably be 
 		;something like: CASE 11:DoGuyNameHere(n)
 		jg=curGuy(n)
-		If zblow(n)=1 And portIsEnemy(jg) Then	;[android port] jutsu and up + special of the enemies: jutsu.bb
+		If zblow(n)=1 And portIsEnemy(jg) Then	;[android port] jutsu, up/down + special and throw of the enemies: jutsu.bb
 			If zCurBlow(n)=14 Then jg=1000
-			If zCurBlow(n)=5 And n < 5 And jg <> 51 Then jg=1001
+			If n < 5 And jg <> 51 And jg < 1000 Then
+				If zCurBlow(n)=5 Then jg=1001
+				If zCurBlow(n)=9 Then jg=1002
+				If zCurBlow(n)=15 And jg <> 44 Then jg=1003
+			EndIf
 		EndIf
 		Select jg
 			Case 1000:enemyJutsu(n)
 			Case 1001:enemyRise(n)
+			Case 1002:enemyDown(n)
+			Case 1003:enemyThrow(n)
 		
 			Case 1:doRyu(n)
 			Case 2:DoRash(n)

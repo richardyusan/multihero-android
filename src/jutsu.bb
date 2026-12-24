@@ -2,7 +2,8 @@
 ; jutsu.bb - super moves ("jutsu", move 14) of the enemy fighters (Android port)
 ;
 ; JUTSU button = BLOCK + SPECIAL with a full super bar. mh.bb calls enemyJutsu() for move 14 of the
-; twelve playable enemies; everything else they do is still in moves2.bb. Effects: tools/mkfx.py.
+; twelve playable enemies. For the fighters in slots 1-4 their up + special (enemyRise), down + special
+; (enemyDown) and throw (enemyThrow) are here too; the rest is still in moves2.bb. Effects: tools/mkfx.py.
 ;
 ;   pig         boulder roll      rolls to and fro, ends with a belly flop
 ;   alien       acid rain         spits acid into the air, then leaps with the claws
@@ -907,11 +908,469 @@ Select g
 End Select
 End Function
 
+;----------- down + special -------------------------------------------------------------------------
+; A move of its own for everybody. Before, the button gave the same as SPECIAL alone or as the low
+; attack. Slots 1-4 only, like the rising attack; gray ninja has the dash of gaiden.
+Function enemyDown(n)
+zFace(n)=zBlowDir(n)
+zBlowEffect(n)=0 : zBlowStill(n)=0
+zBlowSeq(n)=zBlowSeq(n)+1
+s=zBlowSeq(n)
+If s = 1 Then
+	zBlowSeq2(n)=0:juMoved(n)=0:juN(n)=0:juT(n)=0
+	juSX(n)=zx(n):juFY(n)=zy(n)
+	remImune(n)
+EndIf
+If zongnd(n)=1 Then juFY(n)=zy(n)
+zNoMove(n)=1:zNoJump(n)=1:zjump(n)=0:zjump2(n)=0
+zchunkType(n)=20
+s1=juSide(n)
+x=Int(zx(n)) : y=Int(zy(n))
+stp=0		;1 = the move is over
+
+Select curGuy(n)
+Case 30		;pig: stampede - runs into them with the head down
+	a=10: b=a+26: c=b+14
+	If s < a Then
+		zani(n)=3:zf(n)=1
+		If s Mod 4 = 1 Then makechunk(n,x-s1*10,y+1,2,62)
+	EndIf
+	If s = a Then juSnd(marioFierceSnd)
+	If s => a And s < b Then
+		zani(n)=1:zf(n)=((s-a)/2) Mod 4
+		If s Mod 5 = 0 Then makechunk(n,x-s1*14,y+1,2,62)
+		juHit(n,10,99,smashSnd):juPush(n,6,4,54,8)
+		portLine(n,-4,24,6):portLine(n,-4,28,16):portLine(n,-4,24,28)
+		If juStep(n,5)=0 And s > a+1 Then zBlowSeq(n)=b
+	EndIf
+	If s => b Then zani(n)=6:zf(n)=1
+	If s => c Then stp=1
+
+Case 31		;alien: acid spray - three drops that come down at three distances
+	a=12: b=a+10: c=b+14
+	zani(n)=1:zf(n)=2
+	If s => a And s < b Then zani(n)=6:zf(n)=1
+	If s = a Then
+		juSnd(blowSnd)
+		For i=0 To 2
+			o=juLob(n,8,x+s1*16,y-30,zBlowDir(n),1+i*.9,3.2+i*.3,6,0)
+			objHitXspeed(o)=2 : objHitYspeed(o)=2 : objFallTime(o)=34
+			objHitChunk(o)=63 : objPic(o,1)=ptPic(56,1) : objPic_(o,1)=ptPic(56,1)
+		Next
+		makechunk(n,x+s1*18,y-26,zFace(n),63)
+	EndIf
+	If s => c Then stp=1
+
+Case 32		;foot clan: smoke step - gone, and behind the nearest rival with a flying kick
+	a=8: b=a+4: c=b+9: d=c+14
+	If s < a Then zani(n)=14:zf(n)=1
+	If s = 4 Then makechunk(n,x,y-4,2,26):juSnd(shurikenSnd)
+	If s = a Then
+		t=juFoe(n,190,100) : tx=0 : g=0
+		If t > 0 Then
+			sd=1 : If zx(t) < zx(n) Then sd=-1
+			tx=Int(zx(t))+sd*26 : g=juGround(tx,zy(t)) : ty=zy(t)
+			If g=0 Then sd=-sd:tx=Int(zx(t))+sd*26:g=juGround(tx,zy(t))
+		Else
+			tx=x+s1*80 : g=juGround(tx,y) : ty=y
+			If g=0 Then tx=x+s1*40:g=juGround(tx,y)
+		EndIf
+		If g > 0 Then
+			zoldx(n)=zx(n):zoldy(n)=zy(n)
+			zx(n)=tx:zy(n)=ty
+			If zy(n) > g-1 Then zy(n)=g-1
+			checkZvsWall(n,0)
+			juFY(n)=g-1
+		EndIf
+		If t > 0 Then
+			If zx(t) > zx(n) Then zBlowDir(n)=2 Else zBlowDir(n)=4
+			zFace(n)=zBlowDir(n)
+		EndIf
+		makechunk(n,zx(n),zy(n)-8,2,26):juSnd(shurikenSnd)
+	EndIf
+	If s => a And s < c Then zNoGrav(n)=1
+	If s => a And s < b Then zani(n)=8:zf(n)=1
+	If s => b And s < c Then
+		zani(n)=8:zf(n)=2
+		juHit(n,10,99,mikeKickSnd):juPush(n,5,4,52,8)
+		portLine(n,0,33,20):portLine(n,0,30,13):portLine(n,0,22,28)
+	EndIf
+	If s => c Then zani(n)=6:zf(n)=4
+	If s => d Then stp=1
+
+Case 33		;shredder: cutting wave - a blade of wind runs over the floor
+	a=12: b=a+12: c=b+10
+	If s < a Then zani(n)=6:zf(n)=3
+	If s = a Then
+		juSnd(slashSnd):juSnd(highpunchSnd)
+		makechunk(n,x+s1*22,y+4,zFace(n),64)
+		o=makeshot(n,61,x+s1*14,y-4,zBlowDir(n))
+		If o > 0 Then shotDamage(o)=juDmg(n,9)
+	EndIf
+	If s => a And s < b Then zani(n)=6:zf(n)=4
+	If s => b Then zani(n)=6:zf(n)=1
+	If s => c Then stp=1
+
+Case 34		;thug: cartwheel - rolls forward, feet first
+	a=6: b=a+30: c=b+10
+	If s < a Then zani(n)=3:zf(n)=1
+	If s => a And s < b Then
+		k=s-a
+		zani(n)=5:zf(n)=1+((k/3) Mod 4)
+		If k Mod 10 = 0 Then juSnd(blowSnd)
+		If k = 20 Then remImune(n)
+		If k < 20 Then
+			juHit(n,3,10,kickSnd):juPush(n,3,1.5,30,3)
+		Else
+			juHit(n,6,99,mikeKickSnd):juPush(n,6,5,56,8)
+		EndIf
+		juLine(n,x,34,6):juLine(n,x,38,16):juLine(n,x,38,28):juLine(n,x,30,38)
+		juStep(n,3.5)
+	EndIf
+	If s => b Then zani(n)=3:zf(n)=1
+	If s => c Then stp=1
+
+Case 35		;red horns: fire trap - flames lick out of the floor, then a pillar shoots up there
+	a=18: b=a+16: c=b+12
+	If s = 2 Then
+		t=0 : If juClose(n,210) Then t=juFoe(n,210,60)
+		tx=x+s1*70 : ty=juFY(n)
+		If t > 0 Then tx=zx(t):ty=zy(t)
+		juPX(n,1)=tx : juPY(n,1)=juGround(tx,ty)
+		If juPY(n,1)=0 Then juPX(n,1)=x+s1*36:juPY(n,1)=juGround(x+s1*36,juFY(n))
+	EndIf
+	If s < a Then
+		zani(n)=1:zf(n)=(s/3) Mod 2
+		If s > 2 And juPY(n,1) > 0 And s Mod 2 = 0 Then makechunk(n,juPX(n,1)+Rand(-12,12),juPY(n,1)-Rand(0,8),2,24)
+	Else
+		zani(n)=6:zf(n)=1
+	EndIf
+	If s = a Then
+		juSnd(fireHitSnd)
+		If juPY(n,1) > 0 Then makechunk(n,juPX(n,1),juPY(n,1)+2,2,65):quake=1:quakeSeq=0
+	EndIf
+	If s => a And s < b And juPY(n,1) > 0 Then
+		juHit(n,11,99,fireHitSnd):juPush(n,1.5,7,60,4):zchunkType(n)=7
+		juColumn(n,juPX(n,1),juPY(n,1),36,90)
+	EndIf
+	If s => c Then stp=1
+
+Case 38		;bowser: flame breath - a stream of fire in front of him
+	a=10: b=a+36: c=b+8
+	zani(n)=1:zf(n)=0
+	If s => a And s < b Then
+		k=s-a : l=30+k*5 : If l > 74 Then l=74
+		zani(n)=10:zf(n)=1
+		If k Mod 12 = 0 Then juSnd(fireHitSnd)
+		makechunk(n,x+s1*(30+Rand(0,l-14)),y-22+Rand(-7,7),2,24)
+		If k Mod 3 = 0 Then makechunk(n,x+s1*(24+l-Rand(0,16)),y-22+Rand(-9,9),2,24)
+		juHit(n,4,10,fireHitSnd):juPush(n,2.5,1,30,2):zchunkType(n)=7
+		portLine(n,20,l,12):portLine(n,20,l+6,22):portLine(n,20,l,32)
+	EndIf
+	If s => c Then stp=1
+
+Case 39		;thief: covering fire - jumps back and shoots three times on the way
+	a=5: b=a+20: c=b+14
+	zani(n)=6:zf(n)=3
+	If s < a Then zani(n)=6:zf(n)=1
+	If s = a Then juSnd(blowSnd):makechunk(n,x+s1*8,y+1,2,62)
+	If s => a And s < b Then
+		k=s-a
+		zNoGrav(n)=1
+		If k < 10 Then movey(n,-2.5) Else movey(n,2.5)
+		zBlowDir(n)=6-zBlowDir(n):juStep(n,3):zBlowDir(n)=6-zBlowDir(n)
+		If k Mod 7 < 4 And k > 1 Then zf(n)=4
+		If k Mod 7 = 2 Then juBullet(n,10,4,3):juSnd(gotShotSnd)
+	EndIf
+	If s => c Then stp=1
+
+Case 40		;turtle: shell dash - slides over the floor, comes back once from a wall
+	a=9: b=a+36: c=b+10
+	zani(n)=6:zf(n)=1 : If s > 4 Then zf(n)=2
+	If s = a Then juSnd(blowSnd)
+	If s => a And s < b Then
+		zf(n)=3+((s/2) Mod 3)
+		If s Mod 4 = 0 Then makechunk(n,x-s1*10,y-2,2,28)
+		juHit(n,8,24,tucupSnd):juPush(n,3,4,44,4)
+		juLine(n,x,24,3):juLine(n,x,26,9):juLine(n,x,20,15)
+		If juStep(n,6.5)=0 And s > a+1 Then
+			If juN(n)=0 Then
+				juN(n)=1:juTurn(n):remImune(n):juSnd(tucupSnd)
+				makechunk(n,x+s1*8,y-6,2,1)
+			Else
+				zBlowSeq(n)=b
+			EndIf
+		EndIf
+	EndIf
+	If s => b Then zf(n)=2 : If s > b+4 Then zf(n)=1
+	If s => c Then stp=1
+
+Case 42		;joker: laughing gas - a cloud that stays in front of him for a while
+	a=12: b=a+42: c=b+8
+	zani(n)=10:zf(n)=6 : If s > 5 Then zf(n)=7
+	If s = a Then
+		juSnd(jokerSnd)
+		juPX(n,1)=x+s1*46 : juPY(n,1)=y
+		makechunk(n,x+s1*46,y-10,2,26)
+	EndIf
+	If s => a Then zani(n)=6:zf(n)=1 : If (s/4) Mod 2 = 1 Then zf(n)=6
+	If s => a And s < b Then
+		tx=juPX(n,1) : ty=juPY(n,1)
+		If s Mod 3 = 0 Then makechunk(n,tx+Rand(-34,34),ty-Rand(2,44),2,63)
+		If s Mod 4 = 0 Then makechunk(n,tx+Rand(-34,34),ty-Rand(2,44),2,28)
+		juHit(n,3,12,rashHitSnd):juPush(n,.7,1.5,26,3):zchunkType(n)=63
+		For i=0 To 4
+			juLine(n,tx,76-i*6,y-ty+5+i*10)
+		Next
+	EndIf
+	If s => c Then stp=1
+
+Case 44		;venom: creeping spikes - three dark spikes run away from him over the floor
+	a=12: b=a+30: c=b+10
+	zani(n)=15:zf(n)=5
+	If s => a And s < b Then
+		k=s-a
+		zf(n)=4
+		If k Mod 6 = 0 And k < 18 Then
+			juN(n)=juSpike(n,juN(n),x+s1*(42+k*6),juFY(n))
+			juSnd(slashSnd)
+			If k = 0 Then quake=1:quakeSeq=0
+		EndIf
+		If k > 2 And k < 26 Then juSpikeHit(n,10,2,6)
+	EndIf
+	If s => c Then stp=1
+
+Default
+	stp=1
+End Select
+
+If stp=1 Then zBlowSeq(n)=0:zBlow(n)=0:zBlowSeq2(n)=0
+End Function
+
+;from how far the CPU uses it
+Function enemyDownReach(n)
+k=110
+Select curGuy(n)
+	Case 31:k=95
+	Case 32,33,35:k=170
+	Case 34:k=80
+	Case 38:k=85
+	Case 39:k=200
+	Case 42:k=80
+End Select
+zBlowDist(n,9)=k : dangerMove9(n)=0
+End Function
+
+;----------- throw ----------------------------------------------------------------------------------
+; THROW next to a rival: catches him, does something with him and slams or throws him. Before, these
+; ten gave a normal attack. Slots 1-4 only; venom (moves2.bb) and gray ninja have their own already.
+; zBlowSeq2: 0 = reaches out, 1 = holds somebody, 2 = afterwards
+Function enemyThrow(n)
+zFace(n)=zBlowDir(n)
+zBlowEffect(n)=0 : zBlowStill(n)=0
+zBlowSeq(n)=zBlowSeq(n)+1
+s=zBlowSeq(n) : g=curGuy(n) : s1=juSide(n)
+zNoMove(n)=1:zNoJump(n)=1:zjump(n)=0:zjump2(n)=0
+If s = 1 Then zBlowSeq2(n)=0:zGrabs(n)=0:zGrabsThis(n)=0
+
+If zBlowSeq2(n)=0 Then
+	thPic(n,g,-1)
+	If s = 6 Then juSnd(blowSnd)
+	If s => 6 And s < 10 Then
+		grabbing(n,zx(n),zy(n)-6,zGrabDist(n)+9,11)
+		If zGrabs(n)=1 Then zBlowSeq2(n)=1:zBlowSeq(n)=100:juN(n)=0:juFY(n)=zy(n):juSnd(ddHitSnd)
+	EndIf
+	If s > 24 Then zBlowSeq(n)=0:zBlow(n)=0
+	If zBlowSeq2(n)=0 Then Return
+EndIf
+
+If zBlowSeq2(n)=1 Then
+	en=zGrabsThis(n) : k=zBlowSeq(n)-100
+	If en > 0 Then
+		If zon(en)=0 Then en=0
+	EndIf
+	If en=0 Then
+		zBlowSeq2(n)=2:zBlowSeq(n)=200
+	Else
+		zShield(n)=1
+		thPic(n,g,k)
+		If thHold(n,g,en,k) Then
+			thLetGo(n,g,en)
+			zBlowSeq2(n)=2:zBlowSeq(n)=200
+		EndIf
+	EndIf
+	Return
+EndIf
+
+thPic(n,g,900)
+If s > 216 Then zBlowSeq(n)=0:zBlow(n)=0:zBlowSeq2(n)=0
+End Function
+
+;own picture: k = -1 reaches out, 0.. holds somebody, 900 = afterwards
+Function thPic(n,g,k)
+z1=6 : z2=1
+Select g
+	Case 30
+		If k > 7 And k < 900 Then z1=4
+		If k = 900 Then z1=3
+	Case 31
+		If k => 0 And k Mod 10 < 5 Then z1=1:z2=2
+		If k = 900 Then z1=6:z2=3
+	Case 32
+		If k > 5 Then z1=3
+		If k > 17 And k < 900 Then z1=14:z2=1
+	Case 33
+		z1=10:z2=2
+		If k > 7 Then z2=5
+		If k = 900 Then z2=3
+	Case 34
+		If k => 0 Then
+			z2=4
+			If k Mod 10 > 4 Then z1=9:z2=1
+			If k = 900 Then z1=6:z2=3
+		EndIf
+	Case 38
+		z1=1:z2=0
+		If k > 7 And k < 22 Then z1=4:z2=1
+	Case 39
+		z2=3
+		If k > 7 And k < 20 And k Mod 6 < 4 Then z2=4
+		If k => 20 And k < 900 Then z2=2
+	Case 40
+		If k => 0 And k < 900 Then z2=3+((k/3) Mod 3)
+		If k = 900 Then z2=2
+	Case 42
+		If k => 0 Then z1=10:z2=6
+		If k > 9 Then z2=7
+		If k = 900 Then z1=6:z2=1+((zBlowSeq(n)/4) Mod 2)*5
+End Select
+zani(n)=z1:zf(n)=z2
+End Function
+
+;what he does with the rival he holds: gx in front, gy above the feet, ga = falling picture of the
+;rival. Returns 1 when he lets go.
+Function thHold(n,g,en,k)
+s1=juSide(n)
+gx=18 : gy=3 : ga=1 : tt=26
+Select g
+	Case 30			;pig: jumps up with him and lands on top of him
+		tt=99
+		If k > 7 Then
+			gx=8 : gy=-4 : ga=6 : zNoGrav(n)=1
+			If k < 17 Then movey(n,-5) Else movey(n,6)
+			If k = 8 Then juSnd(marioFierceSnd)
+			If k > 18 And (zongnd(n)=1 Or k > 60) Then tt=k
+		EndIf
+	Case 31			;alien: bites three times
+		tt=30 : gx=26 : gy=6
+		If k Mod 10 = 5 Then juSnd(rashHitSnd):makechunk(n,zx(n)+s1*24,zy(n)-28,zFace(n),63)
+		If k Mod 10 > 4 Then ga=5
+	Case 32			;foot clan: over the shoulder, down on the floor behind him
+		tt=24
+		If k > 5 Then gx=10:gy=26:ga=5
+		If k > 11 Then gx=-8:gy=42:ga=6
+		If k > 17 Then gx=-26:gy=24:ga=6
+	Case 33			;shredder: lifts him with the claws, cuts, throws
+		tt=26
+		If k > 7 Then gx=12:gy=42:ga=5
+		If k = 8 Or k = 15 Or k = 21 Then juSnd(slashSnd):makechunk(n,zx(n)+s1*18,zy(n)-26,zFace(n),64)
+	Case 34			;thug: three knees, then the fist
+		tt=30 : gx=17
+		If k Mod 10 > 4 Then gy=9:ga=5
+		If k Mod 10 = 5 Then juSnd(kickSnd):makechunk(n,zx(n)+s1*16,zy(n)-26,zFace(n),1)
+	Case 35			;red horns: sets him on fire
+		tt=26 : gx=20 : gy=4+k/2
+		If (k/4) Mod 2 = 1 Then ga=5
+		If k Mod 10 = 0 Then juSnd(fireHitSnd)
+		makechunk(n,zx(n)+s1*gx+Rand(-9,9),zy(n)-gy-Rand(0,34),2,24)
+	Case 38			;bowser: up with him and down on the floor
+		tt=28 : gx=36
+		If k > 7 Then gx=30:gy=44:ga=5
+		If k > 21 Then gx=42:gy=26:ga=6
+		If k = 8 Then juSnd(marioFierceSnd)
+	Case 39			;thief: two shots from close up, then a hard landing
+		tt=28 : gx=26
+		If k = 8 Or k = 14 Then juSnd(gotShotSnd):makechunk(n,zx(n)+s1*27,zy(n)-38,zBlowDir(n),50)
+		If k > 7 Then ga=5
+		If k => 20 Then gx=8:gy=36:ga=6
+	Case 40			;turtle: the rival is whirled around on the spinning shell
+		tt=28 : ga=5 : gy=16
+		Select (k/3) Mod 4
+			Case 0:gx=14
+			Case 1:gx=0:ga=6
+			Case 2:gx=-14
+			Case 3:gx=0:ga=1
+		End Select
+		If k Mod 7 = 0 Then juSnd(tucupSnd)
+	Case 42			;joker: hands him a bomb
+		tt=28 : gx=22
+		If k = 10 Then juSnd(jokerSnd)
+		If k > 9 And k Mod 3 = 0 Then makechunk(n,zx(n)+s1*18,zy(n)-24,2,1)
+End Select
+zoldx(en)=zx(n):zoldy(en)=zy(n)
+zx(en)=zx(n)+gx*s1 : zy(en)=zy(n)-gy
+zGrabbed(en)=1:zGrabbedBy(en)=n
+zHit(en)=1:zHitSeq(en)=0:zFallTime(en)=40:zHitHold(en)=0
+zFace(en)=6-zBlowDir(n)
+zani(en)=2:zf(en)=ga
+checkZvsWall(en,1)
+If k => tt Then Return 1
+Return 0
+End Function
+
+;slams or throws him: damage, place, speed
+Function thLetGo(n,g,en)
+s1=juSide(n)
+d=12 : gx=26 : gy=16 : h#=6 : v#=4 : t=56 : slam=0
+Select g
+	Case 30:d=14:gx=8:slam=1
+	Case 31:d=12:h=5:v=5
+	Case 32:d=12:gx=-32:slam=1
+	Case 33:d=14:gy=24:h=7:v=3:juSnd(slashSnd):makechunk(n,zx(n)+s1*24,zy(n)-20,zFace(n),64)
+	Case 34:d=14:h=8:v=4:juSnd(mikePunchSnd)
+	Case 35:d=13:h=2:v=8:t=64:juSnd(fireHitSnd)
+	Case 38:d=16:gx=44:slam=1
+	Case 39:d=13:gx=32:slam=1
+	Case 40:d=11:h=6:v=6
+	Case 42:d=15:h=7:v=6:t=60:juSnd(explodeSnd)
+End Select
+If slam=1 Then gy=0
+If zongnd(n)=0 And juGround(Int(zx(n)),Int(zy(n)))=0 Then slam=0	;nothing to slam him on
+zoldx(en)=zx(n):zoldy(en)=zy(n)
+zx(en)=zx(n)+gx*s1 : zy(en)=zy(n)-gy
+checkZvsWall(en,1)
+x=Int(zx(en)) : y=Int(zy(en))
+zHitModeTaken(en)=2:zHit(en)=1:zBouncedGnd(en)=0
+zFace(en)=6-zBlowDir(n):zFallDir(en)=zBlowDir(n)
+If gx < 0 Then zFallDir(en)=6-zBlowDir(n):zFace(en)=zBlowDir(n)
+If slam=1 Then
+	zHitSeq(en)=16:zHitHold(en)=26		;16 = lies on the floor
+	zFallSpeed(en)=3:zUpFallSpeed(en)=5:zFallTime(en)=60
+	zani(en)=2:zf(en)=0
+	quake=1:quakeSeq=0
+	juSnd(smashSnd)
+	makechunk(n,x-12,y+1,2,62):makechunk(n,x+12,y+1,2,62):makechunk(n,x,y-4,2,5)
+Else
+	zHitSeq(en)=0:zHitHold(en)=0
+	zFallSpeed(en)=h:zUpFallSpeed(en)=v:zFallTime(en)=t
+	zani(en)=2:zf(en)=5
+	juSnd(throwsnd)
+EndIf
+If g=35 Then
+	q=juGround(x,Int(zy(n))) : If q > 0 Then makechunk(n,x,q+2,2,65)
+EndIf
+If g=42 Then makechunk(n,x-8,y-14,2,26):makechunk(n,x+8,y-20,2,26):makechunk(n,x,y-16,2,30):quake=1:quakeSeq=0
+d=juDmg(n,d)
+zDamage(en)=zDamage(en)+d : zLife(en)=zLife(en)-d
+zGrabs(n)=0:zGrabsThis(n)=0:zGrabbed(en)=0:zGrabbedBy(en)=0
+End Function
+
 ;hits everybody he reaches at once (the engine finds one fighter per picture)
 Function jutsuAll(n)
 If curGuy(n) < 11 Then Return 0
 If zCurBlow(n)=14 Then Return 1
 If zCurBlow(n)=5 And n < 5 And curGuy(n) <> 51 Then Return 1
+If zCurBlow(n)=9 And n < 5 And curGuy(n) <> 51 And curGuy(n) <> 11 Then Return 1
 Return 0
 End Function
 

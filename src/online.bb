@@ -882,7 +882,7 @@ olButton(66,250,442,140,26,"close",1)
 End Function
 
 ;character of member s (default by slot when the backend has no character choice)
-;Fighters above 10 (bayu and the enemies) need version 1.11.2 on every phone of the room: if somebody
+;Fighters above 10 (bayu and the enemies) need version 1.11.3 on every phone of the room: if somebody
 ;has an older version or the old web page, all phones fall back to the same default fighter.
 Function olHeroOf(s)
 h = NetMemberHero(s)
@@ -925,7 +925,7 @@ For i=1 To portRosterCount()
 		Color 18,18,34 : Rect x+1,y+49,78,15,1
 		olSmallC(x+40,y+48,portGuyName$(g),255,255,255)
 	Else
-		olSmallC(x+40,y+16,"needs 1.11.2",130,130,145)
+		olSmallC(x+40,y+16,"needs 1.11.3",130,130,145)
 		olSmallC(x+40,y+48,portGuyName$(g),130,130,145)
 	EndIf
 Next

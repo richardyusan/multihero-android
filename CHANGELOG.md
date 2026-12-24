@@ -6,6 +6,20 @@
 - New screenshots: menu, Adventure, character select, VS, controls, cheats page, unlock, online lobby, room and an
   online match (Android vs a web player on Server 3).
 
+## 1.11.3 – 2026-12-24
+- **THROW works for every enemy fighter**: next to a rival they catch him and slam or throw him (11-16 damage). Before, ten
+  of them gave a normal attack. Slams: pig (jumps and lands on him), foot clan (over the shoulder), bowser, thief; throws:
+  alien (three bites first), shredder (lifts him with the claws), thug (three knees), red horns (sets him on fire), turtle
+  (whirls him around), joker (hands him a bomb). Venom and gray ninja had theirs already.
+- **DOWN + SPECIAL is a move of its own for every enemy fighter**. Before, it was the same as SPECIAL or the low attack.
+  Pig *stampede*, alien *acid spray*, foot clan *smoke step*, shredder *cutting wave*, thug *cartwheel*, red horns *fire trap*,
+  bowser *flame breath*, thief *covering fire*, turtle *shell dash*, joker *laughing gas*, venom *creeping spikes*. Gray ninja
+  keeps his dash.
+- CPU opponents in VS use both. The enemies you meet in Adventure are unchanged. Code: `enemyThrow` and `enemyDown` in
+  `src/jutsu.bb`.
+- Online: enemy fighters and bayu need 1.11.3 on every phone of the room (their moves changed).
+- versionCode 15, versionName 0.96-android1.11.3.
+
 ## 1.11.2 – 2026-12-24
 - **UP + SPECIAL is a real rising attack for every enemy fighter now**, as for the normal characters: about 88 pixels up
   (heroes 59-82), through thin platforms, from the floor or in the air, steerable, once per jump. Before, pig, red horns,
