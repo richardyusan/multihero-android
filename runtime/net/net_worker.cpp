@@ -19,8 +19,9 @@
 //
 // Limits of the server (src/index.js): 30 messages/s per player (burst 40), 512 characters
 // per message; anything over the limit is dropped silently. The lockstep code sends one input
-// message per frame (54/s), so game messages are queued and sent together every 40 ms through
-// a token bucket that stays under the limit.
+// message per frame (54/s), so game messages are queued and sent together. net.cpp says when:
+// at once when a button changed (the others cannot guess that), otherwise two or three frames
+// at a time. A token bucket keeps the total under the limit.
 //
 // Servers: the Worker places every room in a region chosen by the first letter of its code
 // (multihero-server/src/regions.js): S = Server 1 Asia Tenggara, N = Server 2 Asia Timur,
@@ -210,9 +211,9 @@ bool net_worker_ask_code() { return false; }   // the page asks for the code its
 namespace {
 
 const char *CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // no 0/O, 1/I/L
-const int64_t SEND_EVERY_MS = 40;      // batch game messages: 25 packets/s at most
-const double TOKENS_PER_MS = 25.0 / 1000.0;
-const double TOKENS_MAX = 20;
+const int64_t SEND_EVERY_MS = 60;      // net.cpp decides when to send (flushGame); this is for leftovers
+const double TOKENS_PER_MS = 28.0 / 1000.0;   // server: 30/s, burst 40
+const double TOKENS_MAX = 30;
 const size_t PACKET_MAX = 480;         // server limit is 512 characters
 const int64_t START_TIMEOUT_MS = 12000;
 struct ServerInfo { char letter; const char *shortName; const char *longName; };
@@ -430,6 +431,14 @@ class NetWorker : public NetBackend {
 
   void sendGame(const std::string &d) override {
     if (sock_ && inRoom()) queue_.push_back(d);
+  }
+
+  bool flushGame(bool urgent) override {
+    if (queue_.empty() || !sock_) return true;
+    refill(net_now_ms());
+    if (tokens_ < (urgent ? 1 : 4)) return false;     // keep a few for button changes
+    flushQueue();
+    return true;
   }
 
   void setHero(int hero) override {
@@ -936,7 +945,10 @@ class NetWorker : public NetBackend {
   void flush(int64_t now) {
     if (queue_.empty() || !sock_ || now - lastFlush_ < SEND_EVERY_MS) return;
     refill(now);
-    lastFlush_ = now;
+    flushQueue();
+  }
+  void flushQueue() {
+    lastFlush_ = net_now_ms();
     size_t i = 0;
     while (i < queue_.size() && tokens_ >= 1) {
       std::string p = "{\"k\":\"g\",\"a\":[";

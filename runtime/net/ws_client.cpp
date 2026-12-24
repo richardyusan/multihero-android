@@ -10,6 +10,7 @@
 #include "ws_client.h"
 #include "../platform.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
@@ -113,16 +114,40 @@ void set_nonblock(sock_t s, bool on) {
 #endif
 }
 
-// 1 readable, 0 timeout, -1 error
-int wait_readable(sock_t s, int ms) {
+// Wakes a connection's thread out of its wait when the game queues a message, so it leaves at once.
+#ifdef _WIN32
+struct Waker { void open() {} void close() {} void wake() {} int fd() const { return -1; } void drain() {} };
+const int IDLE_WAIT_MS = 2;            // no pipe that select() accepts: look often
+#else
+struct Waker {
+  int p[2] = {-1, -1};
+  void open() {
+    if (pipe(p) != 0) { p[0] = p[1] = -1; return; }
+    for (int f : p) fcntl(f, F_SETFL, fcntl(f, F_GETFL, 0) | O_NONBLOCK);
+  }
+  void close() { for (int &f : p) { if (f >= 0) ::close(f); f = -1; } }
+  void wake() { char c = 1; if (p[1] >= 0 && ::write(p[1], &c, 1) < 0) {} }
+  int fd() const { return p[0]; }
+  void drain() { char b[64]; while (p[0] >= 0 && ::read(p[0], b, sizeof b) > 0) {} }
+};
+const int IDLE_WAIT_MS = 50;
+#endif
+
+// 1 readable, 0 timeout, -1 error; also returns 0 when "wake" (a descriptor or -1) is readable
+int wait_readable(sock_t s, int ms, int wake = -1) {
   fd_set rf;
   FD_ZERO(&rf);
   FD_SET(s, &rf);
+#ifndef _WIN32
+  if (wake >= FD_SETSIZE) wake = -1;
+  if (wake >= 0) FD_SET(wake, &rf);
+#endif
   timeval tv;
   tv.tv_sec = ms / 1000;
   tv.tv_usec = (ms % 1000) * 1000;
-  int r = select((int)s + 1, &rf, nullptr, nullptr, &tv);
-  return r > 0 ? 1 : r == 0 ? 0 : -1;
+  int r = select((int)std::max<long long>((long long)s, wake) + 1, &rf, nullptr, nullptr, &tv);
+  if (r > 0) return FD_ISSET(s, &rf) ? 1 : 0;
+  return r == 0 ? 0 : -1;
 }
 
 sock_t tcp_connect(const std::string &host, int port, int timeoutMs, std::string &err) {
@@ -267,6 +292,15 @@ class Stream {
 #endif
   }
 
+  // wait until something can be read or "wake" is signalled
+  void wait(int timeoutMs, int wake) {
+    if (s_ == MH_BADSOCK) return;
+#ifdef MH_WITH_TLS
+    if (tls_ && mbedtls_ssl_check_pending(&ssl_)) return;      // decrypted data is waiting already
+#endif
+    wait_readable(s_, timeoutMs, wake);
+  }
+
   // >0 bytes read, 0 nothing within timeoutMs, -1 closed / error
   int read(char *buf, int n, int timeoutMs) {
     if (s_ == MH_BADSOCK) return -1;
@@ -409,6 +443,9 @@ struct Conn {
   std::atomic<bool> stop{false};
   std::atomic<bool> open{false};
   std::string url;
+  Waker waker;
+  Conn() { waker.open(); }
+  ~Conn() { waker.close(); }
 
   void push(Event e) {
     std::lock_guard<std::mutex> lk(mx);
@@ -536,7 +573,9 @@ void ws_thread(std::shared_ptr<Conn> c) {
     }
     if (!ok) break;
 
-    int r = st.read(buf, sizeof buf, 4);
+    st.wait(IDLE_WAIT_MS, c->waker.fd());               // until data arrives or the game sends
+    c->waker.drain();
+    int r = st.read(buf, sizeof buf, 0);
     if (r < 0) { ok = false; break; }
     if (r > 0) { rx.append(buf, (size_t)r); lastData = now_ms(); }
     else if (now_ms() - lastData > 30000) { ok = false; break; }   // nothing for 30 s: dead
@@ -630,8 +669,11 @@ bool ws_send(int h, const std::string &text) {
     c = it->second;
   }
   if (!c->open) return false;
-  std::lock_guard<std::mutex> lk(c->mx);
-  c->out.push_back(text);
+  {
+    std::lock_guard<std::mutex> lk(c->mx);
+    c->out.push_back(text);
+  }
+  c->waker.wake();
   return true;
 }
 
@@ -655,6 +697,7 @@ void ws_close(int h) {
   auto it = g_conns.find(h);
   if (it == g_conns.end()) return;
   it->second->stop = true;
+  it->second->waker.wake();
   g_conns.erase(it);
 }
 

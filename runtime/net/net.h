@@ -87,6 +87,9 @@ class NetBackend {
   virtual void setReady(bool ready) = 0;
   virtual void startMatch() = 0;                           // host only
   virtual void sendGame(const std::string &data) = 0;      // to everybody else in the room
+  // send what sendGame() collected now (backends that send at once: nothing to do). urgent = the
+  // others cannot guess it. false = not possible yet (packet limit), it goes out later
+  virtual bool flushGame(bool urgent) { (void)urgent; return true; }
   // optional: character choice (member attribute) and stage choice (host, room attribute)
   virtual bool supportsHeroes() const { return false; }
   virtual bool supportsExtended() const { return false; }   // tells the others about fighters above 10

@@ -280,6 +280,25 @@ host presses START (everybody READY) all phones load the same stage. Rules onlin
 items on, no team attack. During the match the bottom centre shows your slot and the ping (bars +
 ms). ESC (the ESC button) twice leaves the match; the CPU then plays on for you.
 
+### Rollback (since 1.10)
+
+When every player in the match runs 1.10 or newer ("V" message at the start), nobody waits for the others any more:
+
+1. My buttons are used after `delay` frames (0 on good connections, at most 5) and sent at once when they change.
+2. For players whose input is still on its way the game guesses that they keep holding what they held.
+3. When the real input differs, `NetRollTop` (top of the main loop) restores the state from before that frame and the
+   main loop simulates the frames since then again, muted: no drawing, no waiting, no button reading, only sounds that
+   were not played yet. This takes about 0.04 ms per frame on a PC.
+4. "T" messages carry each phone's frame number; the one that is ahead makes its frames a little longer.
+5. More than 12 frames without input: the game waits, as in lockstep.
+
+The state is found automatically: `tools/bb2cpp.py` writes `bb_visit_state()` with every variable that can be assigned
+while a match runs. New code in the `.bb` files needs nothing special, as long as it does not use the time
+(`MilliSecs`) or read buttons outside `Getinput`. Check with `MH_SYNCTEST=7 build/mh_linux` in the demo lobby: every
+frame is simulated twice and the first variable that differs is named in the log.
+
+With an older version, or the web version until it is rebuilt with this code, the match uses plain lockstep:
+
 ### How it works: deterministic lockstep
 
 The game logic of MultiHero is deterministic: with the same random seed and the same buttons it

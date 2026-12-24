@@ -68,6 +68,12 @@ NetPlayBegin%(delay%)      ; start exchanging inputs; returns this phone's slot
 NetPlayPlayers%()          ; players in the match (slots 1..n)
 NetPlayHuman%(slot%)       ; 1 = a person plays this slot, 0 = CPU (demo bots)
 NetPlaySend(frame%, mask%) ; my buttons for a future frame
+NetPlayLocal(frame%, mask%); my buttons while this frame is simulated; handles delay and packets
+NetPlayInputMs%()          ; delay of my own buttons in ms
+NetRollTop(frame%)         ; rollback: top of the main loop, may restore an older state (all variables!)
+NetRollBusy%()             ; 1 = old frames are being simulated again (do not read buttons, do not wait)
+NetRollFreeze%(frame%)     ; during a super move: 1 = show the next picture, 0 = a rollback is due
+NetRollEnd%(frame%)        ; the match seems to be over: 0 = yes, 1 = no, a guess was wrong
 NetPlayReady%(frame%)      ; 1 when the buttons of every player for that frame have arrived
 NetPlayMask%(slot%, frame%); buttons of a player for a frame
 NetPlaySetCpu(slot%)       ; stop waiting for a player (left the match, CPU takes over)

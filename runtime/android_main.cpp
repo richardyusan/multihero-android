@@ -411,8 +411,28 @@ void plat_log(const char *m) { LOG("%s", m); }
 float plat_screen_aspect() { return g_aspect; }
 bool plat_touch_overlay() { return g_overlay; }
 
+// Wi-Fi low latency mode while the online lobby or a match is open (MHActivity.setLowLatency):
+// without it the phone's Wi-Fi sleeps between packets, which adds tens of ms at random
+extern void (*g_plat_low_latency)(bool on);      // net/net.cpp
+static void set_low_latency(bool on) {
+  JavaVM *vm = g_app->activity->vm;
+  JNIEnv *env = nullptr;
+  bool attached = false;
+  if (vm->GetEnv((void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+    if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+    attached = true;
+  }
+  jclass c = env->GetObjectClass(g_app->activity->clazz);      // clazz = the activity object
+  jmethodID m = env->GetMethodID(c, "setLowLatency", "(Z)V");
+  if (m) env->CallVoidMethod(g_app->activity->clazz, m, (jboolean)(on ? JNI_TRUE : JNI_FALSE));
+  if (env->ExceptionCheck()) env->ExceptionClear();
+  env->DeleteLocalRef(c);
+  if (attached) vm->DetachCurrentThread();
+}
+
 void android_main(android_app *app) {
   g_app = app;
+  g_plat_low_latency = set_low_latency;
   app->onAppCmd = on_cmd;
   app->onInputEvent = on_input;
   const char *dd = app->activity->internalDataPath;

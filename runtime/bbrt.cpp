@@ -132,9 +132,18 @@ struct Timer { double period; double next; };
 static std::map<int, Timer> g_timers;
 static int g_timer_id = 0;
 
+// muted: frames of an online match are simulated again (net/rollback.cpp): nothing is drawn, nothing
+// waits, no buttons are read
+bool g_rt_mute = false;
+bool (*g_rt_sound_hook)(int sound) = nullptr;   // false = do not start this sound
+std::mt19937 &rt_rng() { return g_rng; }
+static double g_timer_stretch = 0;
+void rt_stretch_frame(double ms) { g_timer_stretch = ms; }   // makes the next frame a little longer
+
 static void present_frame();
 static bool g_pres_front_dirty = false;
 void bb_delay(int ms) {
+  if (g_rt_mute) return;
   int64_t end = plat_ms() + ms;
   if (g_pres_front_dirty) { g_pres_front_dirty = false; present_frame(); }
   for (;;) {
@@ -153,9 +162,11 @@ int bb_createtimer(int hz) {
   return g_timer_id;
 }
 int bb_waittimer(int id) {
+  if (g_rt_mute) return 1;
   auto it = g_timers.find(id);
   if (it == g_timers.end()) return 0;
   Timer &t = it->second;
+  if (g_timer_stretch > 0) { t.next += g_timer_stretch; g_timer_stretch = 0; }
   plat_pump();
   double now = (double)plat_ms();
   if (g_pres_front_dirty) { g_pres_front_dirty = false; present_frame(); }
@@ -691,6 +702,7 @@ static Image *cur() {
 }
 
 void bb_cls() {
+  if (g_rt_mute) return;
   Image *t = cur();
   if (!t) return;
   std::fill(t->px.begin(), t->px.begin() + (size_t)t->w * t->h, g_clscolor);
@@ -711,6 +723,7 @@ static inline void pset(Image *t, int x, int y, uint32_t c) {
   if ((unsigned)x < (unsigned)t->w && (unsigned)y < (unsigned)t->h) t->px[(size_t)y * t->w + x] = c;
 }
 void bb_rect(int x, int y, int w, int h, int solid) {
+  if (g_rt_mute) return;
   Image *t = cur();
   if (!t || w <= 0 || h <= 0) return;
   if (solid) fill_rect(t, x, y, w, h, g_color);
@@ -722,6 +735,7 @@ void bb_rect(int x, int y, int w, int h, int solid) {
   }
 }
 void bb_oval(int x, int y, int w, int h, int solid) {
+  if (g_rt_mute) return;
   Image *t = cur();
   if (!t || w <= 0 || h <= 0) return;
   float rx = w / 2.0f, ry = h / 2.0f, cx = x + rx, cy = y + ry;
@@ -735,6 +749,7 @@ void bb_oval(int x, int y, int w, int h, int solid) {
   }
 }
 void bb_line(int x1, int y1, int x2, int y2) {
+  if (g_rt_mute) return;
   Image *t = cur();
   if (!t) return;
   int dx = abs(x2 - x1), sx = x1 < x2 ? 1 : -1, dy = -abs(y2 - y1), sy = y1 < y2 ? 1 : -1, err = dx + dy;
@@ -759,6 +774,7 @@ static void draw_glyphs(Image *t, int x, int y, const BStr &s, uint32_t c) {
   }
 }
 void bb_text(int x, int y, const BStr &s, int cx, int cy) {
+  if (g_rt_mute) return;
   Image *t = cur();
   if (!t) return;
   if (cx) x -= (int)s.size() * 4;
@@ -787,10 +803,12 @@ static void blit(Image *src, int frame, Image *dst, int x, int y, bool masked) {
   }
 }
 void bb_drawimage(int id, int x, int y, int frame) {
+  if (g_rt_mute) return;
   blit(img(id), frame, cur(), x, y, true);
 }
 void bb_drawblock(int id, int x, int y, int frame) { blit(img(id), frame, cur(), x, y, false); }
 void bb_tileimage(int id, int x, int y, int frame) {
+  if (g_rt_mute) return;
   Image *s = img(id), *t = cur();
   if (!s || !t) return;
   int sx = x - s->hx, sy = y - s->hy;
@@ -945,6 +963,7 @@ void bb_freesound(int id) {
   g_sounds.erase(id);   // playing channels keep their shared_ptr
 }
 int bb_playsound(int id) {
+  if (g_rt_sound_hook && !g_rt_sound_hook(id)) return 0;
   std::lock_guard<std::mutex> lk(g_audio_mx);
   auto it = g_sounds.find(id);
   if (it == g_sounds.end()) return 0;
@@ -1062,6 +1081,7 @@ void rt_joy_button(int port, int b, bool down) {
 
 int bb_keydown(int k) { input_poll(); std::lock_guard<std::mutex> lk(g_in_mx); return (k > 0 && k < 256) ? g_keydown[k] : 0; }
 int bb_keyhit(int k) {
+  if (g_rt_mute) return 0;
   input_poll();
   if (k <= 0 || k > 255) return 0;
   std::lock_guard<std::mutex> lk(g_in_mx);
@@ -1351,6 +1371,7 @@ int bb_portactdown(int p, int vb) {
   return (p >= 1 && p <= 4 && vb >= 0 && vb < VB_COUNT && g_pact_count[p][vb] > 0) ? 1 : 0;
 }
 int bb_portacthit(int p, int vb) {
+  if (g_rt_mute) return 0;
   input_poll();
   if (p < 1 || p > 4 || vb < 0 || vb >= VB_COUNT) return 0;
   std::lock_guard<std::mutex> lk(g_in_mx);
@@ -1857,6 +1878,7 @@ static void present_frame() {
 void net_background_tick();   // runtime/net/net.cpp: keeps an online service ticking outside the lobby
 
 void bb_flip(int vwait) {
+  if (g_rt_mute) return;
   // the 60 fps cap in present_frame() plays the role of the vertical blank
   (void)vwait;
   std::swap(g_front, g_back);

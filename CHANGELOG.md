@@ -6,6 +6,27 @@
 - New screenshots: menu, Adventure, character select, VS, controls, cheats page, unlock, online lobby, room and an
   online match (Android vs a web player on Server 3).
 
+## 1.10.0 – 2026-12-24
+- **Online play without the input lag: rollback netcode.** Your own buttons work at once (0 frames on a good connection,
+  1-5 on a slow one; before 5-12). The game guesses what the others do until their input arrives and corrects itself
+  when the guess was wrong. Button press to picture, measured with the real server code and artificial network delay:
+  20 ms one way per player 136 ms -> 13 ms, 80 ms one way 250 ms -> 66 ms.
+  - `tools/bb2cpp.py` lists every variable that can change in a match (`bb_visit_state`), `runtime/net/rollback.cpp`
+    keeps the last 16 states (444 KB each), the game's own main loop simulates the corrected frames again, muted.
+  - The phones level their clocks, so nobody runs ahead; super moves, players who leave and the end of a match are
+    handled. Checksums are compared on frames whose input is known.
+  - Used when everybody in the room has 1.10; with older versions and the current web version the old lockstep is used.
+    `rollback = 0` in `online.cfg` switches it off.
+- Button changes are sent at once instead of waiting for the next packet; the packet limit of the server is kept, no
+  server update needed. The network thread wakes up at once when there is something to send (was up to 4 ms).
+- Android: Wi-Fi low latency mode while online (new permission `WAKE_LOCK`, only used for this).
+- **All modes:** the buttons are read after waiting for the next frame, not before (26 ms -> 11 ms).
+- Fixed: when the player in slot 1 left an online match, the others lost control of their fighter to the CPU.
+- Online HUD: "input N ms" shows the current delay of your own buttons.
+- Test hooks (desktop): `MH_SYNCTEST=n` rolls back n frames every frame and names any variable that differs,
+  `MH_NOROLL=1` forces lockstep, `MH_NPLOG=1` logs checksums and rollback statistics.
+- versionCode 11, versionName 0.96-android1.10.
+
 ## 1.9.0 – 2026-12-24
 - **Touch controls for small phones** (for example Xiaomi 14): the D-pad is now four big separate keys (UP, DOWN, LEFT,
   RIGHT) with wider zones for the main directions, and touches anywhere on the lower left panel count. The eight action

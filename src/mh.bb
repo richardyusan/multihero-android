@@ -188,6 +188,7 @@ Global rScrLimit=1400,lScrLimit=-760,uScrLimit=-50000,dScrLimit=540, yScrCameraB
 Global rendert, renderFreq, maxObjAmount
 Global characterAmount=11	;[android port] 11 = bayu (bayu.bb)  Add character, 1=ryu, 2=rash ... change the value from 10 to 11, 11=your new character id
 Global menuOption, duringGameMenu
+Global portWaited, superShown	;[android port]
 
 ;Paths For directories / mods
 Dim modFolder$(500), modName$(500)
@@ -1011,6 +1012,10 @@ If netPlay Then npBegin()	;[android port] online match: same seed and start stat
 ;------*-------*-------------------*--------*--------
 While Not gameDone=1
 
+;[android port] wait for the next frame here, before the buttons are read (it was after the
+;simulation: every press was shown one frame later than necessary)
+WaitTimer(frameTimer) : portWaited=1
+If netPlay Then NetRollTop(npFrame)	;[android port] online: may go back to an older frame
 Getinput
 flags
 For n= 1 To zzamount
@@ -1386,7 +1391,8 @@ EndIf
 ;-----------------------------------------------------------------------
 .drawMouse
 .RenderOnly
-WaitTimer(frameTimer)
+If portWaited=0 Then WaitTimer(frameTimer)	;[android port] only while a super move is shown
+portWaited=0
 
 Cls
 
@@ -1743,9 +1749,19 @@ duringGameMenu=0
 ClsColor colorR,colorG,colorB
 EndIf
 
+superShown=0
 For n=1 To zzamount
-	If zSupermove(n) And zon(n) Then Goto renderOnly
+	If zSupermove(n) And zon(n) Then superShown=1
 Next
+If superShown Then
+	If netPlay=0 Then Goto renderOnly
+	If NetRollFreeze(npFrame-1) Then Goto renderOnly	;[android port]
+EndIf
+
+;[android port] online: the match may only end when the buttons of all players are known
+If gameDone=1 And netPlay=1 And npLeaving=0 And npLost=0 Then
+	If NetRollEnd(npFrame) Then gameDone=0
+EndIf
 
 Wend	;******* ENDS MAIN LOOP + GAME RENDER LOOP **********
 
@@ -2347,49 +2363,8 @@ For k= 1 To zzamount
 Next
 
 For n= 1 To zzamount
-If Not zai(n) Then 
-Select zController(n)
-Case 0  
-	If KeyDown(upK(n)) Then upKey(n)=1:hitKey(n)=1
-	If KeyDown(downK(n)) Then downKey(n)=1:hitKey(n)=1
-	If KeyDown(leftK(n)) Then leftKey(n)=1:hitKey(n)=1
-	If KeyDown(rightK(n)) Then rightKey(n)=1:hitKey(n)=1
-	If KeyHit(leftK(n)) Then leftKeyhit(n)=1:hitKey(n)=1
-	If KeyHit(rightK(n)) Then rightKeyhit(n)=1:hitKey(n)=1
-	If KeyHit(specialK(n)) Then specialkey(n)=1:hitKey(n)=1
-	If KeyHit(shotK(n)) Then shotKey(n)=1:hitKey(n)=1
-	If KeyHit(jumpK(n)) Then jumpKey(n)=1 :hitKey(n)=1
-	If KeyDown(jumpK(n)) Then jumpKeyDown(n)=1:hitKey(n)=1
-	If KeyHit(grabK(n)) Then grabKey(n)=1:hitKey(n)=1
-	If KeyDown(blockK(n)) Then blockKey(n)=1:hitKey(n)=1
-	If shotkey(n)=1 And blockkey(n)=1 Then  grabKey(n)=1
-	If blockKey(n)=1 And specialKey(n)=1 Then superKey(n)=1
-Case 1
-	If JoyYDir(controllerPort(n))=-1 Then upKey(n)=1:hitKey(n)=1
-	If JoyXDir(controllerPort(n))=-1 Then leftKey(n)=1:hitKey(n)=1
-	If JoyXDir(controllerPort(n))=1 Then rightKey(n)=1:hitKey(n)=1
-	
-	b_JoyHit = False
-	If JoyX(controllerPort(n)) < -.5 And b_JoyHit = False Then ; Hit Left
-	    leftKeyhit(n)=1 : b_JoyHit = True:hitKey(n)=1
-	EndIf
-	If JoyX(controllerPort(n)) > .5 And b_JoyHit = False Then ; Hit Right
-	     rightKeyhit(n)=1 : b_JoyHit = True:hitKey(n)=1
-	EndIf
-	If JoyX(controllerPort(n)) > -.1 And JoyX(controllerPort(n)) < .1 Then b_JoyHit = False ; Reset Flag
-	If JoyYDir(controllerPort(n))=1 Then downkey(n)=1:hitKey(n)=1
-	
-	If JoyHit(specialK(n),controllerPort(n)) Then specialkey(n)=1:hitKey(n)=1
-	If JoyHit(shotK(n),controllerPort(n)) Then shotKey(n)=1:hitKey(n)=1
-	If JoyHit(jumpK(n),controllerPort(n)) Then jumpKey(n)=1 :hitKey(n)=1
-	If JoyHit(grabK(n),controllerPort(n)) Then grabKey(n)=1 :hitKey(n)=1
-	If JoyDown(jumpK(n),controllerPort(n)) Then jumpKeyDown(n)=1 :hitKey(n)=1
-	If JoyDown(blockK(n),controllerPort(n)) Then blockKey(n)=1:hitKey(n)=1
-	If shotkey(n) And blockkey(n) Then grabKey(n)=1:hitKey(n)=1
-	If blockKey(n)=1 And specialKey(n)=1 Then superKey(n)=1
-	
-End Select
-portActions(n)	;[android port] touch controls / this player's game pad
+If zai(n)=0 And netPlay=0 Then	;[android port] online: npReadLocal ("Not a And b" would mean Not (a And b))
+readKeys(n)
 EndIf
 Next
 
@@ -2563,6 +2538,51 @@ EndIf
 
 Next
 
+End Function
+;--------- keyboard / joystick / touch of player n (was part of Getinput) ---------
+Function readKeys(n)
+Select zController(n)
+Case 0  
+	If KeyDown(upK(n)) Then upKey(n)=1:hitKey(n)=1
+	If KeyDown(downK(n)) Then downKey(n)=1:hitKey(n)=1
+	If KeyDown(leftK(n)) Then leftKey(n)=1:hitKey(n)=1
+	If KeyDown(rightK(n)) Then rightKey(n)=1:hitKey(n)=1
+	If KeyHit(leftK(n)) Then leftKeyhit(n)=1:hitKey(n)=1
+	If KeyHit(rightK(n)) Then rightKeyhit(n)=1:hitKey(n)=1
+	If KeyHit(specialK(n)) Then specialkey(n)=1:hitKey(n)=1
+	If KeyHit(shotK(n)) Then shotKey(n)=1:hitKey(n)=1
+	If KeyHit(jumpK(n)) Then jumpKey(n)=1 :hitKey(n)=1
+	If KeyDown(jumpK(n)) Then jumpKeyDown(n)=1:hitKey(n)=1
+	If KeyHit(grabK(n)) Then grabKey(n)=1:hitKey(n)=1
+	If KeyDown(blockK(n)) Then blockKey(n)=1:hitKey(n)=1
+	If shotkey(n)=1 And blockkey(n)=1 Then  grabKey(n)=1
+	If blockKey(n)=1 And specialKey(n)=1 Then superKey(n)=1
+Case 1
+	If JoyYDir(controllerPort(n))=-1 Then upKey(n)=1:hitKey(n)=1
+	If JoyXDir(controllerPort(n))=-1 Then leftKey(n)=1:hitKey(n)=1
+	If JoyXDir(controllerPort(n))=1 Then rightKey(n)=1:hitKey(n)=1
+	
+	b_JoyHit = False
+	If JoyX(controllerPort(n)) < -.5 And b_JoyHit = False Then ; Hit Left
+	    leftKeyhit(n)=1 : b_JoyHit = True:hitKey(n)=1
+	EndIf
+	If JoyX(controllerPort(n)) > .5 And b_JoyHit = False Then ; Hit Right
+	     rightKeyhit(n)=1 : b_JoyHit = True:hitKey(n)=1
+	EndIf
+	If JoyX(controllerPort(n)) > -.1 And JoyX(controllerPort(n)) < .1 Then b_JoyHit = False ; Reset Flag
+	If JoyYDir(controllerPort(n))=1 Then downkey(n)=1:hitKey(n)=1
+	
+	If JoyHit(specialK(n),controllerPort(n)) Then specialkey(n)=1:hitKey(n)=1
+	If JoyHit(shotK(n),controllerPort(n)) Then shotKey(n)=1:hitKey(n)=1
+	If JoyHit(jumpK(n),controllerPort(n)) Then jumpKey(n)=1 :hitKey(n)=1
+	If JoyHit(grabK(n),controllerPort(n)) Then grabKey(n)=1 :hitKey(n)=1
+	If JoyDown(jumpK(n),controllerPort(n)) Then jumpKeyDown(n)=1 :hitKey(n)=1
+	If JoyDown(blockK(n),controllerPort(n)) Then blockKey(n)=1:hitKey(n)=1
+	If shotkey(n) And blockkey(n) Then grabKey(n)=1:hitKey(n)=1
+	If blockKey(n)=1 And specialKey(n)=1 Then superKey(n)=1
+	
+End Select
+portActions(n)	;[android port] touch controls / this player's game pad
 End Function
 ;--------- Return Next shot number -----------------------------------------------------------
 Function getShot()

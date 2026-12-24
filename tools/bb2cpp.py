@@ -1303,7 +1303,54 @@ class Compiler:
         o.append('')
         o.extend(out_funcs)
         o.append('')
+        # every variable of the program, for the snapshots of the rollback netplay (net/rollback.cpp);
+        # hot = may be assigned while a match runs (in the main loop or a function it can reach)
+        hot = self.assigned_in_match(body, out_funcs)
+        o.append('// ---- program state')
+        o.append('void bb_visit_state(void (*pod)(const char *, void *, size_t, bool), void (*str)(const char *, BStr *, size_t, bool)) {')
+        scal = [('g_' + n, t) for n, t in sorted(self.globals.items())]
+        scal += [(cn, vt) for vn, (vt, cn) in sorted(ms.vars.items())]
+        for cn, t in scal:
+            h = 'true' if cn in hot else 'false'
+            o.append('  %s("%s", &%s, %s, %s);' % (('str', cn, cn, '1', h) if t == 's' else ('pod', cn, cn, 'sizeof ' + cn, h)))
+        for name, (t, nd) in sorted(self.arrays.items()):
+            h = 'true' if 'a_' + name in hot else 'false'
+            if t == 's':
+                o.append('  str("a_%s", a_%s.d.data(), a_%s.d.size(), %s);' % (name, name, name, h))
+            else:
+                o.append('  pod("a_%s", a_%s.d.data(), a_%s.d.size() * sizeof(%s), %s);' % (name, name, name, CTYPE[t], h))
+        o.append('}')
+        o.append('')
         return '\n'.join(o) + '\n'
+
+    def assigned_in_match(self, main_body, out_funcs):
+        """names of the C++ variables assigned inside "While Not gameDone=1 ... Wend" of the main
+        program and in every function that can be called from there (from the generated text)"""
+        lines = '\n'.join(main_body).split('\n')
+        start = [i for i, l in enumerate(lines) if l.lstrip().startswith(('while (', 'for (;', 'for (; ')) and 'g_gamedone' in l]
+        if not start:
+            return {'g_' + n for n in self.globals} | {'a_' + n for n in self.arrays}
+        ind = len(lines[start[0]]) - len(lines[start[0]].lstrip())
+        end = next(i for i in range(start[0] + 1, len(lines)) if lines[i].startswith(' ' * ind + '}'))
+        texts = {}
+        for f in out_funcs:
+            texts[re.match(r'static \w+ f_(\w+)\(', f).group(1)] = f
+        todo, seen, hot = ['\n'.join(lines[start[0]:end])], set(), set()
+        while todo:
+            t = todo.pop()
+            for fn in set(re.findall(r'\bf_(\w+)\(', t)):
+                if fn in texts and fn not in seen:
+                    seen.add(fn)
+                    todo.append(texts[fn])
+            hot.update(re.findall(r'\b([gm]_\w+) = ', t))
+            for m in re.finditer(r'\b(a_\w+)\(', t):          # a_x(...) = value
+                k, depth = m.end(), 1
+                while depth:
+                    depth += {'(': 1, ')': -1}.get(t[k], 0)
+                    k += 1
+                if t.startswith(' = ', k) or t.startswith('.dim(', m.end(1)):
+                    hot.add(m.group(1))
+        return hot
 
     def check_labels(self, scope):
         missing = scope.gotos - scope.labels

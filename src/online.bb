@@ -158,7 +158,7 @@ For n=1 To 30
 		zImune(n,k)=0 : zImuneSeq(n,k)=0 : zImuneTime(n,k)=0 : zImuneTo(n,k)=0
 	Next
 Next
-npDelay = NetPlayDelay()
+npDelay = NetPlayDelay()	;lockstep value, rollback takes over when everybody supports it
 npSlot = NetPlayBegin(npDelay)
 For i=1 To npPlayers
 	npActive(i) = NetPlayHuman(i)
@@ -168,19 +168,27 @@ npLastSync = MilliSecs()
 End Function
 
 ;----------- once per frame, inside Getinput -------------------------------------
-; My buttons were read into player 1's keys (touch / keyboard / pad of this phone). They are
-; sent for frame npFrame+npDelay; then every human slot gets the buttons sent for npFrame.
+; Reads my buttons (NetPlayLocal sends them for a frame a little later); then every human slot
+; gets the buttons for npFrame: the real ones, or a guess that is corrected later (rollback).
+; While old frames are simulated again (NetRollBusy) nothing is read or waited for.
 Function npSync()
 If npLeaving Or npLost Then Return
 If NetPlayKicked() Then
 	npLost=1 : npMsg$ = "connection too slow - you left the match" : gameDone=1 : Return
 EndIf
-mask = npPack(1)
-If npQuitAsk = -1 Then mask = mask Or 16384 : npLeaving = 1
-NetPlaySend(npFrame+npDelay, mask)
-If npLeaving Then gameDone = 1 : Return
+If NetRollBusy()=0 Then
+	mask = npReadLocal()
+	If npQuitAsk = -1 Then mask = mask Or 16384 : npLeaving = 1
+	NetPlayLocal(npFrame, mask)
+	If npLeaving Then gameDone = 1 : Return
+EndIf
 
-If NetPlayReady(npFrame)=0 Then
+If NetRollBusy() Then
+	r=1
+Else
+	r=NetPlayReady(npFrame)
+EndIf
+If r=0 Then
 	t0 = MilliSecs()
 	Repeat
 		w = MilliSecs()-t0
@@ -193,7 +201,7 @@ If NetPlayReady(npFrame)=0 Then
 			gameDone = 1
 			Return
 		EndIf
-		Delay 2
+		Delay 1
 	Until NetPlayReady(npFrame)
 EndIf
 npLastSync = MilliSecs()
@@ -216,6 +224,17 @@ For s=1 To npPlayers
 Next
 If npFrame Mod 54 = 0 Then NetPlayCheck(npFrame, npChecksum())
 npFrame = npFrame+1
+End Function
+
+;my own buttons (always player 1 of this phone), also when the CPU plays slot 1 meanwhile
+Function npReadLocal()
+If NoUserInput Then Return 0
+ai = npPack(1)
+npUnpack(1,0)
+readKeys(1)
+m = npPack(1)
+npUnpack(1,ai)
+Return m
 End Function
 
 Function npPack(n)
@@ -310,6 +329,10 @@ For s=1 To npPlayers
 		EndIf
 	EndIf
 Next
+ms = NetPlayInputMs()	;how long my own buttons are held back
+Color 0,0,0 : Rect 4,458,92,20,1
+If ms < 60 Then Color 60,210,90 Else Color 230,200,60
+Text 8,460,"input "+ms+"ms"
 If npNoticeText$ <> "" And MilliSecs()-npNoticeTime < 4000 Then
 	t$ = npNoticeText$
 	Color 0,0,0 : Rect 316-Len(t$)*4,62,Len(t$)*8+8,20,1

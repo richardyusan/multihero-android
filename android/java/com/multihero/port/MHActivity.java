@@ -2,6 +2,8 @@
 package com.multihero.port;
 
 import android.app.NativeActivity;
+import android.content.Context;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -31,6 +33,30 @@ public class MHActivity extends NativeActivity {
                     .getMethod("init", android.app.Activity.class).invoke(null, this);
         } catch (Throwable t) {
             android.util.Log.w("MultiHero", "EOS init failed", t);
+        }
+    }
+
+    private WifiManager.WifiLock wifiLock;
+
+    /**
+     * Called by the native code when online play starts and ends. Keeps the Wi-Fi radio awake, so
+     * packets are not held back by power saving (Android 10+: low latency mode; it only works
+     * while the app is in the foreground with the screen on, and is released with the app).
+     */
+    @SuppressWarnings("deprecation")
+    public synchronized void setLowLatency(boolean on) {
+        try {
+            if (wifiLock == null) {
+                if (!on) return;
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (wm == null) return;
+                wifiLock = wm.createWifiLock(Build.VERSION.SDK_INT >= 29
+                        ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "multihero:online");
+                wifiLock.setReferenceCounted(false);
+            }
+            if (on) wifiLock.acquire(); else if (wifiLock.isHeld()) wifiLock.release();
+        } catch (Throwable t) {
+            android.util.Log.w("MultiHero", "Wi-Fi lock failed", t);
         }
     }
 

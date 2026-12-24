@@ -14,6 +14,10 @@
 //   eos_*   = Epic Online Services settings (see docs/ONLINE.md)
 // online.local.cfg (not in git) is read afterwards and overrides single keys.
 #include "net.h"
+#include "rollback.h"
+#include <cstdlib>
+#include <climits>
+#include <cmath>
 #include "../bbrt.h"
 #include "../platform.h"
 
@@ -49,6 +53,7 @@ int64_t net_now_ms() { return plat_ms(); }
 // Services that live for the whole process (EOS) register a tick here; it runs every frame
 // (bb_flip) while no backend is active, so pending requests such as "leave lobby" still finish.
 void (*g_net_background_tick)() = nullptr;
+void (*g_plat_low_latency)(bool on) = nullptr;   // set by the OS backend (Android: Wi-Fi low latency mode)
 void net_background_tick() {
   if (!g_net && g_net_background_tick) g_net_background_tick();
 }
@@ -139,6 +144,7 @@ static std::string g_kind_override, g_kind;
 
 int bb_netinit() {
   if (g_net) return 1;
+  if (g_plat_low_latency) g_plat_low_latency(true);
   NetConfig cfg = load_config();
   std::string kind = bb_lower(cfg.get("backend", "auto"));
   if (!g_kind_override.empty()) kind = g_kind_override;
@@ -159,6 +165,7 @@ int bb_netinit() {
 }
 void bb_netshutdown() {
   if (!g_net) return;
+  if (g_plat_low_latency) g_plat_low_latency(false);
   g_net->disconnect();
   g_net.reset();
 }
@@ -297,7 +304,7 @@ int bb_netmatchmap() { return net() ? net()->matchMap : 0; }
 void bb_netsetlives(int lives) { if (net() && net()->isHost()) net()->setLives(lives < 1 ? 1 : lives > 9 ? 9 : lives); }
 int bb_netmatchlives() { return net() && net()->matchLives >= 1 ? net()->matchLives : 3; }
 
-// ------------------------------------------------------------------ lockstep netplay
+// ------------------------------------------------------------------ netplay (lockstep + rollback)
 // Every phone runs the same deterministic simulation (same seed, same stage, same characters)
 // and only the players' buttons travel over the network: each frame a player sends the input
 // it will use "delay" frames later, and nobody simulates frame F before it has the input of
@@ -348,6 +355,77 @@ void np_compare(int slot, int frame) {
   g_np.peerCheck.erase(b);
 }
 
+// ------------------------------------------------------------------ rollback
+// Lockstep alone has to hold back every button until all phones have it (3-12 frames). With
+// rollback my own buttons work after "delay" (normally 1) frames; for players whose input has not
+// arrived yet the game goes on with a guess (they keep holding what they held). When the real
+// input is different, the state from before that frame is restored (rollback.cpp) and the frames
+// since then are simulated again within the same picture. Nothing about it has to be agreed on:
+// every phone still computes every frame from the same input, only the moment differs. It is used
+// when all players in the match say they know it ("V" message); otherwise lockstep as before.
+//
+// Clocks: "T" messages carry the sender's frame and how far it sees everybody ahead or behind.
+// Half the difference of both views is the real offset, and the phone that is ahead makes its
+// frames a little longer (18.5 -> up to 21 ms) until both are level, so the guesses stay short for
+// everybody.
+const int NP_EDGE = 16 | 32 | 64 | 128 | 256 | 1024 | 4096 | 16384;   // "was pressed" bits, held for one frame
+const int NP_HELD = 1 | 2 | 4 | 8 | 512 | 2048;
+int np_predict(int m) { m &= NP_HELD; return m ? m | 8192 : 0; }
+
+struct Rollback {
+  bool on = false;                            // guessing input (all players know "V")
+  bool resim = false, live = false;           // simulating old frames again / showing a super freeze meanwhile
+  int target = 0, cur = 0, dirty = -1;        // first frame that was simulated with a wrong guess
+  std::vector<std::map<int, int>> used;       // slot -> frame -> mask the frame was simulated with
+  std::vector<int> contig, quitAt;            // last frame of gapless input, frame of the "I leave" bit
+  std::vector<bool> knows;                    // sent "V"
+  std::vector<double> ahead, theirs;          // my frame - their frame as I see it / as they see it
+  std::vector<bool> timed;
+  std::map<int, uint32_t> check;              // checksums of frames that are not certain yet
+  std::map<int, int> shown;                   // frame -> pictures of its super freeze already shown
+  int freezeIt = 0;
+  int nextLocal = 0, edges = 0, sinceFlush = 0;
+  int goodDelay = 1, goodFor = 0;
+  long frames = 0, rollbacks = 0, resimmed = 0; int deepest = 0;    // statistics (log)
+} g_rb;
+bool rb_wanted() {
+  static bool off = getenv("MH_NOROLL") != nullptr;
+  return !off && net() && net()->cfg.get("rollback", "1") != "0";
+}
+int rb_synctest() { static int n = getenv("MH_SYNCTEST") ? atoi(getenv("MH_SYNCTEST")) : 0; return n; }
+
+void rb_dirty(int frame) { if (g_rb.dirty < 0 || frame < g_rb.dirty) g_rb.dirty = frame; }
+// input of another player for a frame arrived
+void rb_got(int slot, int frame, int mask) {
+  int &c = g_rb.contig[slot];
+  auto &mm = g_np.masks[slot];
+  while (mm.count(c + 1)) c++;
+  if (mask & 16384) g_rb.quitAt[slot] = frame;
+  auto it = g_rb.used[slot].find(frame);
+  if (g_rb.on && it != g_rb.used[slot].end() && it->second != mask) rb_dirty(frame);
+}
+// up to which frame every player's input is known
+int rb_certain() {
+  int c = INT_MAX;
+  for (int s = 1; s <= g_np.players; s++) {
+    if (!g_np.human[s] || s == g_np.local) continue;
+    int k = g_rb.contig[s];
+    if (g_np.cut[s] >= 0) { if (k >= g_np.cut[s]) continue; }
+    else if (g_rb.quitAt[s] >= 0 && k >= g_rb.quitAt[s]) continue;
+    c = std::min(c, k);
+  }
+  return c;
+}
+void rb_time(int slot, int theirFrame, long long v) {
+  if (slot < 1 || !g_rb.on || g_rb.resim || g_rb.freezeIt) return;
+  double a = g_rb.cur - theirFrame;
+  for (int s = 1; s < g_np.local; s++) v /= 1000;
+  int enc = (int)(v % 1000);
+  if (!g_rb.timed[slot]) { g_rb.ahead[slot] = a; g_rb.timed[slot] = true; }
+  else g_rb.ahead[slot] += (a - g_rb.ahead[slot]) * 0.15;
+  g_rb.theirs[slot] = enc ? (enc - 400) / 4.0 : g_rb.ahead[slot];
+}
+
 void np_start_leave(int who);
 void np_poll() {
   if (!net()) return;
@@ -368,11 +446,16 @@ void np_poll() {
     g_np.lastPacketMs = net_now_ms();
     g_np.lastFrom[slot] = g_np.lastPacketMs;
     g_np.heard[slot] = true;
-    if (kind == 'I') g_np.masks[slot][frame] = (int)v;
+    if (kind == 'I') { g_np.masks[slot][frame] = (int)v; rb_got(slot, frame, (int)v); }
+    else if (kind == 'V') g_rb.knows[slot] = v >= 1;
+    else if (kind == 'T') rb_time(slot, frame, v);
     else if (kind == 'C') { g_np.peerCheck[{slot, frame}] = (uint32_t)v; np_compare(slot, frame); }
     else if (kind == 'R') {                   // forwarded input of a player who left
       int who = (int)(v / 1000000), mask = (int)(v % 1000000);
-      if (who >= 1 && who <= g_np.players && !g_np.masks[who].count(frame)) g_np.masks[who][frame] = mask;
+      if (who >= 1 && who <= g_np.players && !g_np.masks[who].count(frame)) {
+        g_np.masks[who][frame] = mask;
+        rb_got(who, frame, mask);
+      }
     } else if (kind == 'L') {                 // "player <frame field> left, my last frame of them is v"
       int who = frame;
       if (who < 1 || who > g_np.players) continue;
@@ -415,6 +498,7 @@ void np_resolve(int who) {
     cut = std::max(cut, it->second);
   }
   g_np.cut[who] = cut < 0 ? 0 : cut;
+  if (g_rb.on && g_rb.cur > g_np.cut[who] + 1) rb_dirty(g_np.cut[who] + 1);   // the CPU plays from there on
   char buf[96];
   snprintf(buf, sizeof buf, "netplay: player %d left, CPU from frame %d", who, g_np.cut[who] + 1);
   plat_log(buf);
@@ -432,7 +516,8 @@ int bb_netplaydelay() {
   int worst = net() ? net()->ping : -1;
   if (net()) for (auto &m : net()->members) if (m.ping > worst) worst = m.ping;
   if (worst < 0) worst = 60;
-  int d = (int)((worst / 2 + 40) / 18.5) + 1;     // the game runs at 54 frames per second
+  // lockstep: one way + up to one frame in the sender's packet + a little jitter
+  int d = (int)((worst / 2 + 30) / 18.5) + 1;     // the game runs at 54 frames per second
   return d < 3 ? 3 : d > 12 ? 12 : d;
 }
 
@@ -441,6 +526,8 @@ void bb_netplayprepare() { g_np_members = net() ? net()->members : std::vector<N
 
 int bb_netplaybegin(int delay) {
   g_np = NetPlay();
+  g_rb = Rollback();
+  rb_close();
   if (!net()) return 1;
   if (g_np_members.empty()) bb_netplayprepare();
   g_np.on = true;
@@ -463,9 +550,19 @@ int bb_netplaybegin(int delay) {
     g_np.active[s] = !m.bot;
     if (m.me) g_np.local = s;
   }
+  g_rb.used.assign(g_np.players + 1, std::map<int, int>());
+  g_rb.contig.assign(g_np.players + 1, -1);
+  g_rb.quitAt.assign(g_np.players + 1, -1);
+  g_rb.knows.assign(g_np.players + 1, false);
+  g_rb.timed.assign(g_np.players + 1, false);
+  g_rb.ahead.assign(g_np.players + 1, 0);
+  g_rb.theirs.assign(g_np.players + 1, 0);
   g_np.lastPacketMs = net_now_ms();
+  if (rb_wanted()) np_send('V', 0, 1);
   // the first frames have no input yet: send "nothing pressed" for them
   for (int f = 0; f < delay; f++) bb_netplaysend(f, 0);
+  g_rb.nextLocal = delay;
+  net()->flushGame(true);
   char buf[96];
   snprintf(buf, sizeof buf, "netplay: %d players, local slot %d, delay %d frames", g_np.players, g_np.local, delay);
   plat_log(buf);
@@ -478,26 +575,79 @@ void bb_netplaysend(int frame, int mask) {
   g_np.masks[g_np.local][frame] = mask;
   np_send('I', frame, mask);
 }
+static void np_check_now(int frame, uint32_t sum) {
+  g_np.myCheck[frame] = sum;
+  while (g_np.myCheck.size() > 64) g_np.myCheck.erase(g_np.myCheck.begin());
+  np_send('C', frame, sum);
+  static bool log = getenv("MH_NPLOG") != nullptr;
+  if (log) {
+    char buf[80];
+    snprintf(buf, sizeof buf, "netplay check frame %d = %08x", frame, sum);
+    plat_log(buf);
+  }
+  for (int s = 1; s <= g_np.players; s++) np_compare(s, frame);
+}
+// my buttons, read while "frame" is simulated: they count "delay" frames later
+void bb_netplaylocal(int frame, int mask) {
+  if (!g_np.on || g_np.local == 0) return;
+  int want = frame + g_np.delay;
+  bool leave = (mask & 16384) != 0;
+  if (g_rb.nextLocal > want && !leave) {      // the delay became shorter: these frames are sent already
+    g_rb.edges |= mask & NP_EDGE;
+  } else {
+    if (g_rb.edges) { mask |= g_rb.edges | 8192; g_rb.edges = 0; }
+    bool urgent = false;
+    do {
+      auto prev = g_np.masks[g_np.local].find(g_rb.nextLocal - 1);
+      if (prev == g_np.masks[g_np.local].end() || np_predict(prev->second) != mask) urgent = true;
+      bb_netplaysend(g_rb.nextLocal++, mask);
+      if (!leave) mask = np_predict(mask);    // the delay became longer: hold the buttons
+    } while (g_rb.nextLocal <= want && !leave);
+    if (urgent) g_rb.sinceFlush = 1000;
+  }
+  // The others can guess everything but changes: send those at once, the rest three frames at a
+  // time. In lockstep they need every frame: two at a time (the server allows 30 packets/s).
+  if (++g_rb.sinceFlush >= (g_rb.on ? 3 : 2)) {
+    if (g_rb.on) {
+      long long v = 0, unit = 1;
+      for (int s = 1; s <= g_np.players; s++, unit *= 1000)
+        if (g_rb.timed[s]) v += unit * std::max(1, std::min(999, (int)lround(g_rb.ahead[s] * 4) + 400));
+      np_send('T', frame, v);
+    }
+    if (net()->flushGame(g_rb.sinceFlush >= 1000)) g_rb.sinceFlush = 0;
+    else if (g_rb.sinceFlush < 1000) g_rb.sinceFlush = 2;
+  }
+}
+int bb_netplayinputms() { return g_np.on ? (int)lround(g_np.delay * 1000.0 / 54) : 0; }
+
+// players who are gone: from the room, or silent for a long time (only once we heard from them:
+// a slow phone may still be loading the stage)
+void np_leave_check(int s) {
+  int64_t now = net_now_ms();
+  if (!g_np.leaving[s]) {
+    bool gone = !np_member_present(s) || (g_np.heard[s] && now - g_np.lastFrom[s] > 15000) ||
+                (!g_np.heard[s] && now - g_np.lastFrom[s] > 60000);
+    if (gone) np_start_leave(s);
+  }
+  if (g_np.leaving[s]) np_resolve(s);
+}
+
 int bb_netplayready(int frame) {
   if (!g_np.on) return 1;
   g_np.curFrame = frame;
   np_poll();
-  int64_t now = net_now_ms();
+  if (g_rb.on) {
+    for (int s = 1; s <= g_np.players; s++) if (g_np.active[s] && s != g_np.local) np_leave_check(s);
+    return rb_certain() >= frame - RB_WINDOW ? 1 : 0;
+  }
   bool ready = true;
   for (int s = 1; s <= g_np.players; s++) {
     if (!g_np.active[s] || s == g_np.local) {
       if (s == g_np.local && !g_np.masks[s].count(frame)) ready = false;
       continue;
     }
-    if (!g_np.leaving[s] && !g_np.masks[s].count(frame)) {
-      // gone from the room, or silent for a long time (only once we heard from them: a slow
-      // phone may still be loading the stage)
-      bool gone = !np_member_present(s) || (g_np.heard[s] && now - g_np.lastFrom[s] > 15000) ||
-                  (!g_np.heard[s] && now - g_np.lastFrom[s] > 60000);
-      if (gone) np_start_leave(s);
-    }
+    if (g_np.leaving[s] || !g_np.masks[s].count(frame)) np_leave_check(s);
     if (g_np.leaving[s]) {
-      np_resolve(s);
       if (g_np.cut[s] < 0) { ready = false; continue; }
       if (frame <= g_np.cut[s] && !g_np.masks[s].count(frame)) ready = false;
       continue;
@@ -505,6 +655,169 @@ int bb_netplayready(int frame) {
     if (!g_np.masks[s].count(frame)) ready = false;
   }
   return ready ? 1 : 0;
+}
+
+// ---- rollback, called by the main loop (mh.bb)
+static bool rb_can() {
+  if (!rb_wanted()) return false;
+  bool any = rb_synctest() > 0;
+  for (int s = 1; s <= g_np.players; s++) {
+    if (!g_np.human[s] || s == g_np.local || !g_np.active[s]) continue;
+    if (!g_rb.knows[s]) return false;
+    any = true;
+  }
+  return any;
+}
+static void rb_go_back(int frame) {
+  if (!rb_restore(frame)) { plat_log("netplay: rollback state is missing"); return; }
+  for (auto &u : g_rb.used) u.erase(u.lower_bound(frame), u.end());
+  g_rb.resim = true;
+}
+static void rb_send_checks() {
+  int sure = rb_certain();
+  if (g_rb.dirty >= 0) sure = std::min(sure, g_rb.dirty - 1);
+  while (!g_rb.check.empty() && g_rb.check.begin()->first - 1 <= sure) {
+    int f = g_rb.check.begin()->first;
+    uint32_t v = g_rb.check.begin()->second;
+    g_rb.check.erase(g_rb.check.begin());
+    np_check_now(f, v);
+  }
+}
+void rt_stretch_frame(double ms);        // bbrt.cpp
+// input delay in frames for a one way time in frames (measured between the simulations of two phones,
+// so it includes the waiting time of the packets). Good connections need none; up to ~9 frames
+// (140 ms one way) one frame is enough to keep the corrections small.
+static int rb_good_delay(double oneway) {
+  if (oneway <= 4.5) return 0;
+  return std::max(1, std::min(5, (int)ceil(oneway - 8)));
+}
+// level the clocks and choose the input delay (once per shown frame)
+static void rb_steer() {
+  double lead = 0, oneway = 0;
+  for (int s = 1; s <= g_np.players; s++) {
+    if (!g_rb.timed[s] || !g_np.active[s] || g_np.leaving[s]) continue;
+    lead = std::max(lead, (g_rb.ahead[s] - g_rb.theirs[s]) / 2);
+    oneway = std::max(oneway, (g_rb.ahead[s] + g_rb.theirs[s]) / 2);
+  }
+  if (lead > 0.5) rt_stretch_frame(lead > 4 ? 9 : std::min(2.5, lead * 1.2));
+  int d = rb_good_delay(oneway);
+  if (d == g_rb.goodDelay) g_rb.goodFor++;
+  else { g_rb.goodDelay = d; g_rb.goodFor = 0; }
+  if (g_rb.goodFor > 80 && d != g_np.delay) g_np.delay += d > g_np.delay ? 1 : -1;
+}
+// top of the main loop: everything the game needs for "frame" is decided here
+void bb_netrolltop(int frame) {
+  if (!g_np.on) return;
+  if (!g_rb.on) {
+    np_poll();
+    if (!rb_can()) return;
+    rb_open();
+    g_rb.on = true;
+    int worst = net()->ping;
+    for (auto &m : net()->members) worst = std::max(worst, m.ping);
+    g_np.delay = rb_good_delay(worst / 2 / 18.5 + 1.5);
+    g_rb.goodDelay = g_np.delay;
+    char buf[120];
+    snprintf(buf, sizeof buf, "netplay: rollback from frame %d, delay %d, %d KB per frame", frame, g_np.delay, (int)(rb_bytes() / 1024));
+    plat_log(buf);
+  }
+  Rollback &r = g_rb;
+  static int tested = -1;
+  int f = frame;
+  if (r.resim) {
+    if (rb_synctest() && f <= r.target)
+      if (const char *what = rb_diff(f)) {
+        char buf[160];
+        snprintf(buf, sizeof buf, "SYNCTEST: frame %d differs in %s (rolled back from %d)", f, what, r.target);
+        plat_log(buf);
+      }
+    if (r.dirty >= 0 && r.dirty < f) { f = r.dirty; r.dirty = -1; rb_go_back(f); }
+    if (f >= r.target) r.resim = false;
+    else r.resimmed++;
+  } else {
+    r.cur = f;
+    np_poll();
+    r.frames++;
+    if (rb_synctest() && f > rb_synctest() + 2 && tested != f && rb_has(f - rb_synctest())) {
+      tested = f;
+      rb_save(f);
+      r.dirty = f - rb_synctest();
+    }
+    rb_send_checks();
+    if (r.dirty >= 0 && r.dirty < f) {
+      r.target = f;
+      r.rollbacks++;
+      r.deepest = std::max(r.deepest, f - r.dirty);
+      f = r.dirty;
+      rb_go_back(f);
+      if (!r.resim) f = frame; else r.resimmed++;
+    }
+    r.dirty = -1;
+    rb_steer();
+    static bool log = getenv("MH_NPLOG") != nullptr;
+    if (log && frame % 540 == 0) {
+      char buf[200];
+      double a = 0, b = 0;
+      for (int s = 1; s <= g_np.players; s++) if (r.timed[s]) { a = r.ahead[s]; b = r.theirs[s]; }
+      snprintf(buf, sizeof buf, "rollback stats: frame %d, delay %d, %ld rollbacks, %ld frames again, deepest %d, one way %.1f, lead %.1f",
+               frame, g_np.delay, r.rollbacks, r.resimmed, r.deepest, (a + b) / 2, (a - b) / 2);
+      plat_log(buf);
+    }
+  }
+  r.live = false;
+  r.freezeIt = 0;
+  rb_mute(r.resim);
+  rb_sound_frame(f);
+  rb_save(f);
+}
+int bb_netrollbusy() { return g_rb.on && g_rb.resim ? 1 : 0; }
+// The super move shows ~50 pictures without simulating. 1 = show the next one, 0 = stop, a
+// rollback is due. Pictures that were shown before the rollback are skipped, the rest is shown.
+int bb_netrollfreeze(int frame) {
+  Rollback &r = g_rb;
+  if (!g_np.on || !r.on) return 1;
+  int it = ++r.freezeIt;
+  if (r.resim && !r.live) {
+    auto s = r.shown.find(frame);
+    if (s != r.shown.end() && it <= s->second) return 1;
+    r.live = true;
+    rb_mute(false);
+  }
+  np_poll();
+  if (r.dirty >= 0 && r.dirty <= frame) return 0;
+  r.shown[frame] = it;
+  while (r.shown.size() > 32) r.shown.erase(r.shown.begin());
+  return 1;
+}
+// The match is over in the state we have. 0 = really over (all input is known), 1 = a guess was
+// wrong, play on from there. Waits for the missing input.
+int bb_netrollend(int frame) {
+  Rollback &r = g_rb;
+  if (!g_np.on || !r.on) return 0;
+  net()->flushGame(true);
+  int64_t t0 = net_now_ms();
+  while (net_now_ms() - t0 < 40000 && !g_np.kicked) {
+    np_poll();
+    for (int s = 1; s <= g_np.players; s++) if (g_np.active[s] && s != g_np.local) np_leave_check(s);
+    if (r.dirty >= 0 && r.dirty < frame) {
+      if (!r.resim) { r.target = frame; r.resim = true; }   // the top of the loop goes back
+      rb_mute(true);
+      return 1;
+    }
+    if (rb_certain() >= frame - 1) break;
+    plat_pump();
+    plat_sleep(1);
+  }
+  rb_send_checks();
+  char buf[160];
+  snprintf(buf, sizeof buf, "netplay: match over at frame %d (%ld rollbacks, %ld frames again, deepest %d)", frame, r.rollbacks,
+           r.resimmed, r.deepest);
+  plat_log(buf);
+  net()->flushGame(true);
+  r.on = false;
+  r.resim = false;
+  rb_close();
+  return 0;
 }
 // frame after which the CPU plays this slot because the player left (-1 = still playing)
 int bb_netplayleftat(int slot) {
@@ -540,6 +853,15 @@ int bb_netplaymask(int slot, int frame) {
   auto &mm = g_np.masks[slot];
   auto it = mm.find(frame);
   int v = it == mm.end() ? 0 : it->second;
+  if (g_rb.on) {
+    if (it == mm.end()) {                       // not here yet: guess from the last input we have
+      auto last = mm.lower_bound(frame);
+      if (last != mm.begin()) v = np_predict(std::prev(last)->second);
+    }
+    auto &u = g_rb.used[slot];
+    u[frame] = v;
+    while (u.begin()->first < frame - 64) u.erase(u.begin());
+  }
   // forget old frames
   while (!mm.empty() && mm.begin()->first < frame - 300) mm.erase(mm.begin());
   return v;
@@ -547,16 +869,8 @@ int bb_netplaymask(int slot, int frame) {
 void bb_netplaysetcpu(int slot) { if (slot >= 1 && slot <= g_np.players) g_np.active[slot] = false; }
 void bb_netplaycheck(int frame, int sum) {
   if (!g_np.on) return;
-  g_np.myCheck[frame] = (uint32_t)sum;
-  while (g_np.myCheck.size() > 64) g_np.myCheck.erase(g_np.myCheck.begin());
-  np_send('C', frame, (uint32_t)sum);
-  static bool log = getenv("MH_NPLOG") != nullptr;
-  if (log) {
-    char buf[80];
-    snprintf(buf, sizeof buf, "netplay check frame %d = %08x", frame, (uint32_t)sum);
-    plat_log(buf);
-  }
-  for (int s = 1; s <= g_np.players; s++) np_compare(s, frame);
+  if (g_rb.on) g_rb.check[frame] = (uint32_t)sum;     // sent when the frame is certain
+  else np_check_now(frame, (uint32_t)sum);
 }
 int bb_netplaydesync() { return g_np.desyncFrame; }
 // ms since the last packet from any player (to show "waiting" / give up)
@@ -572,4 +886,9 @@ int bb_netplaypeergone() {
   }
   return 0;
 }
-void bb_netplayend() { g_np = NetPlay(); g_np_members.clear(); }
+void bb_netplayend() {
+  rb_close();
+  g_np = NetPlay();
+  g_rb = Rollback();
+  g_np_members.clear();
+}
