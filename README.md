@@ -17,39 +17,68 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/gameplay.png" width="49%" alt="Adventure mode">
-  <img src="docs/screenshots/menu.png" width="49%" alt="Main menu">
-  <img src="docs/screenshots/lobby.png" width="49%" alt="Multiplayer online lobby">
-  <img src="docs/screenshots/room.png" width="49%" alt="Online room with ready status">
-  <img src="docs/screenshots/online_match.png" width="49%" alt="Online match (Android vs web player)">
-  <img src="docs/screenshots/jutsu.png" width="49%" alt="Jutsu of an enemy fighter">
-  <img src="docs/screenshots/cheats.png" width="49%" alt="Cheats page">
+  <a href="https://github.com/richardyusan/multihero-android/releases/latest"><b>Download the APK</b></a> ·
+  <a href="https://github.com/richardyusan/multihero-web">Web version</a> ·
+  <a href="docs/ONLINE.md">Multiplayer online</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
+
+<p align="center">
+  <img src="docs/screenshots/gameplay.png" width="49%" alt="Adventure mode with Bayu on the train">
+  <img src="docs/screenshots/jutsu.png" width="49%" alt="Bayu starts his jutsu, the whirlwind">
+  <img src="docs/screenshots/menu.png" width="49%" alt="Main menu with the touch controls">
+  <img src="docs/screenshots/versus.png" width="49%" alt="VS mode: Bayu's rising attack">
+</p>
+
+## New in 1.11
+
+- **12 enemy fighters are playable** with a full set of moves: an own **jutsu**, a **throw**, a rising attack (**UP+SP**)
+  and a **DN+SP** move for each. Switch them on with **Options > use enemies**
+- **BAYU**, an original wind fighter made for this port
+- **Online without the input lag**: rollback netcode – your own buttons work at once
+- **Touch controls for every screen**: thumb-sized on small phones and on tablets, with a **button size** option
+- Epic Online Services is gone; online play uses the online servers
+
+All changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
 - Runs the original `mh.bb` game code: Adventure mode, VS mode, Capture the Flag, CPU opponents, items, unlocks and saves
-- **Tiny footprint**: ~2 MB native library per ABI, no engine, no Gradle
-- **Touch controls** in the side bars of wide screens: large D-pad + ATTACK / JUMP / SPECIAL / BLOCK / THROW / JUTSU / UP+SP / DN+SP buttons with icons, ESC / OK
-- **Fits phones and tablets**: buttons have the same size in millimetres everywhere and stay beside (or below) the
-  picture; **Options > button size** makes them smaller or larger
-- **Combo buttons**: **JUTSU** = super move (hold BLOCK + SPECIAL), **UP+SP** = up special (hold UP + SPECIAL,
-  e.g. the extra air jump), **DN+SP** = down special (hold DOWN + SPECIAL)
-- **CHEATS** page in the main menu (and touch switches on the main menu): **INFINITE HEALTH**, **INFINITE JUTSU**
-  (super bar always full) – Adventure mode only – and **UNLOCK ALL CHARACTERS + MAPS**, each ON/OFF
-- **UNLOCK ALL** button on the main menu – runs the game's own cheat (Backspace ×5, Enter): all characters, VS stages,
-  and (added by the port) all 50 Adventure maps and the CTF maps
-- **MULTIPLAYER ONLINE**: real-time online VS matches for up to 4 players on **4 online servers** (Asia Tenggara,
+- **Small**: about 3 MB native library per ABI, no engine, no Gradle
+- **Enemy fighters** (Options > use enemies, CHEATS, or the switch on the main menu): play as 12 enemies in Adventure, VS
+  and online – and as **BAYU**, who is always there
+- **MULTIPLAYER ONLINE**: real-time VS matches for up to 4 players on **4 online servers** (Asia Tenggara,
   Asia Timur, US, Eropa) – the same rooms as the web version and MultiHero Online for PC; public rooms, private rooms
-  with a code, character choice, stage choice with pictures, READY, START, every player's connection and ping during
-  the match ([docs/ONLINE.md](docs/ONLINE.md))
-- **Enemy fighters** (Options > use enemies, or CHEATS): play as 12 enemies in Adventure, VS and online, each with an own
-  **jutsu** (super move) – and **BAYU**, an original fighter of this port
+  with a code, stage choice with pictures, every player's connection and ping during the match
+- **Touch controls** beside the picture: UP / DOWN / LEFT / RIGHT and ATTACK, JUMP, SPECIAL, BLOCK, THROW, JUTSU, UP+SP,
+  DN+SP, plus ESC and OK
+- **CHEATS** page and switches on the main menu: infinite health and infinite jutsu (Adventure mode only), all characters
+  and maps, enemy fighters
 - **Several gamepads** (Bluetooth/USB): the first pad used is player 1, the second player 2, up to 4 – local VS and
   Adventure with friends; players 2-4 move their menu pointer with their pad. Hardware keyboards work too
 - Crisp "sharp bilinear" scaling with OpenGL ES 2, low-latency audio via AAudio
 - Original game speed (54 fps game timer), display capped at 60 fps
 - Headless Linux build with scripted input and screenshots for testing without a phone
+
+## Screenshots
+
+| Online lobby | Room |
+|---|---|
+| ![Online lobby with the public rooms](docs/screenshots/lobby.png) | ![Online room, both players ready](docs/screenshots/room.png) |
+
+| Online match | Tablet (16:10) |
+|---|---|
+| ![Online match: the whirlwind of Bayu](docs/screenshots/online_match.png) | ![VS mode on a tablet, controls beside the picture](docs/screenshots/tablet.png) |
+
+| Options | Cheats |
+|---|---|
+| ![Options with use enemies and button size](docs/screenshots/options.png) | ![Cheats page](docs/screenshots/cheats.png) |
+
+## Install
+
+1. Download the APK from the [latest release](https://github.com/richardyusan/multihero-android/releases/latest)
+   (Android 8.0 or newer).
+2. Open it and allow the installation from this source. An update keeps your saves.
 
 ## How it works
 
@@ -77,8 +106,9 @@ More detail in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md). Toolchain versions,
 
 | Path | Contents |
 |---|---|
-| `src/` | Original MultiHero 0.96 Blitz source; port additions are `online.bb`, the moves of four enemies left empty in 0.96 and a few lines marked `;[android port]` |
-| `tools/` | `bb2cpp.py` transpiler, asset preparation, icon and font generators |
+| `src/` | Original MultiHero 0.96 Blitz source. Port additions: `online.bb` (lobby and matches), `port.bb` (options, cheats, credits), `jutsu.bb` (moves of the enemy fighters), `bayu.bb`, the moves of four enemies left empty in 0.96 and the lines marked `;[android port]` |
+| `port_assets/` | Pictures made for the port (Bayu, effects); merged into the game data by the build |
+| `tools/` | `bb2cpp.py` transpiler, asset preparation, Mbed TLS download, generators for icon, font, Bayu and effects |
 | `runtime/` | Portable Blitz 2D runtime + Android, web (WebAssembly) and Linux backends |
 | `web/` | Browser page (`shell.html`) and a Windows launcher for the web build |
 | `runtime/net/` | Online backends: online servers (Cloudflare Worker rooms), VPS relay client, offline demo; rollback netcode |
@@ -106,6 +136,7 @@ Copy your original `MultiHero096` folder contents into `game/` first.
 ### Build the APK
 
 ```bash
+python3 tools/fetch_mbedtls.py   # once; without it the online servers do not work
 export ANDROID_HOME=~/Android/Sdk
 export ANDROID_NDK_HOME=~/Android/Sdk/ndk/28.2.13676358
 ./build_android.sh            # uses ./game, or pass the game folder as an argument
@@ -114,7 +145,8 @@ export ANDROID_NDK_HOME=~/Android/Sdk/ndk/28.2.13676358
 
 On the first build a signing key is created at `android/multihero.keystore`. **Keep it** (updates
 must be signed with the same key) and **never commit it**; it is already in `.gitignore`.
-For a release key use `KEYSTORE=/path/release.jks KS_PASS=... KS_ALIAS=... ./build_android.sh`.
+For a release key use `KEYSTORE=/path/release.jks KS_PASS=... KS_ALIAS=... ./build_android.sh`, or sign on GitHub with the
+**sign release** workflow ([BUILD.md](BUILD.md#signing-on-github)).
 
 ### Install
 
@@ -145,13 +177,15 @@ See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md#testing-without-a-phone) for the
 
 | Touch | Gamepad | Keyboard (default, player 1) | Action |
 |---|---|---|---|
-| D-pad | D-pad / left stick | W A S D | Move / menu navigation |
-| ATTACK | A | N | Attack |
+| UP DOWN LEFT RIGHT | D-pad / left stick | W A S D | Move / menu navigation |
+| ATTACK | A | N | Attack; picks up an item you stand on |
 | JUMP | B | M | Jump |
 | SPECIAL | X | H | Special move |
 | BLOCK | Y, L2/R2 | Space | Block |
-| THROW | L1 / R1 | J | Throw / pick up |
-| JUTSU | – | hold Space + H | Super move: BLOCK held + SPECIAL (one tap on the touch button) |
+| THROW | L1 / R1 | J | Next to a rival: catch and throw him; also throws an item |
+| UP+SP | up + X | hold W + H | Rising attack, also in the air |
+| DN+SP | down + X | hold S + H | Down special |
+| JUTSU | hold Y + X | hold Space + H | Super move with a full bar |
 | ESC / Android Back | Select | Esc | In-game menu / back |
 | OK | Start | Enter | Confirm |
 | UNLOCK ALL (main menu) | – | Backspace ×5, Enter | Unlock all characters, Adventure, VS and CTF maps |
@@ -174,8 +208,11 @@ Other backends for `config/online.cfg`: **relay** (your own server, `server/lobb
 [docs/ONLINE.md](docs/ONLINE.md)) and **demo** (offline simulation with bots).
 
 In the room each player picks a character and the host picks the stage; after START the match is played
-**online in real time** – every phone runs the same fight and only the buttons travel over the network
-(deterministic lockstep, see [docs/ONLINE.md](docs/ONLINE.md#real-time-online-matches-netplay)).
+**online in real time**: every phone runs the same fight and only the buttons travel over the network. With
+**rollback** your own buttons work at once; the game guesses what the others do and corrects itself when their buttons
+arrive ([docs/ONLINE.md](docs/ONLINE.md#real-time-online-matches-netplay)).
+
+Enemy fighters and Bayu need the same new version (1.11.3) on every phone in the room.
 
 ## Modding
 
@@ -197,12 +234,14 @@ syntax it does not understand.
 
 - **MultiHero** – original game, design, code and level editor by **mhman**.
   This port exists thanks to mhman's work and to the decision to share the MultiHero 0.96 source code.
-- **Android port** – Blitz → C++ transpiler, native runtime and Android packaging (this repository).
+- **Android port** – Blitz → C++ transpiler, native runtime, online play and Android packaging by
+  **[richardyusan](https://github.com/richardyusan)** (this repository).
 - Characters, sprites and sounds used by the game belong to their respective owners (see [NOTICE.md](NOTICE.md)).
 
 ## License
 
-The porting code (`tools/`, `runtime/`, `android/`, `scripts/`, `server/`, `config/`, `src/online.bb`, build files, docs) is released under the
+The porting code (`tools/`, `runtime/`, `android/`, `scripts/`, `server/`, `config/`, `src/online.bb`, `src/port.bb`,
+`src/bayu.bb`, `src/jutsu.bb`, `port_assets/`, build files, docs) is released under the
 [MIT License](LICENSE). The original game source in `src/` belongs to its author, **mhman**, and the
 characters used by the game belong to their respective owners. See [NOTICE.md](NOTICE.md).
 MultiHero is a non-commercial fan project and is not affiliated with any of those companies.

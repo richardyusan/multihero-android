@@ -3,8 +3,8 @@
 ## Unreleased
 - Server picker: choosing the server that is already shown now keeps it (it no longer switches to the
   lowest ping by itself afterwards).
-- New screenshots: menu, Adventure, character select, VS, controls, cheats page, unlock, online lobby, room and an
-  online match (Android vs a web player on Server 3).
+- Workflow **sign release**: signs the release APK on GitHub with the key stored as repository secret.
+- README rewritten for 1.11, new screenshots with the current touch controls (phone and tablet).
 
 ## 1.11.3 – 2026-12-24
 - **THROW works for every enemy fighter**: next to a rival they catch him and slam or throw him (11-16 damage). Before, ten
