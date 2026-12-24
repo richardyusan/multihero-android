@@ -5,6 +5,8 @@
   lowest ping by itself afterwards).
 - New screenshots: menu, Adventure, character select, VS, controls, cheats page, unlock, online lobby, room and an
   online match (Android vs a web player on Server 3).
+- `server/lobby_server.py` (own server): at most 500 connections, a client that does not read is disconnected instead of
+  filling the memory, and odd numbers or too long lines no longer raise an error.
 
 ## 1.11.3 – 2026-12-24
 - **THROW works for every enemy fighter**: next to a rival they catch him and slam or throw him (11-16 damage). Before, ten
