@@ -1064,6 +1064,8 @@ For n=1 To zzamount
 		If zblow(n)=1 And portIsEnemy(jg) Then	;[android port] jutsu, up/down + special and throw of the enemies: jutsu.bb
 			If zCurBlow(n)=14 Then jg=1000
 			If n < 5 And jg <> 51 And jg < 1000 Then
+				If zCurBlow(n)=0 Then jg=1004
+				If zCurBlow(n)=8 And jg <> 34 Then jg=1005	;thug has his own roll
 				If zCurBlow(n)=5 Then jg=1001
 				If zCurBlow(n)=9 Then jg=1002
 				If zCurBlow(n)=15 And jg <> 44 Then jg=1003
@@ -1074,6 +1076,8 @@ For n=1 To zzamount
 			Case 1001:enemyRise(n)
 			Case 1002:enemyDown(n)
 			Case 1003:enemyThrow(n)
+			Case 1004:enemyGuard(n)
+			Case 1005:enemyDodge(n)
 		
 			Case 1:doRyu(n)
 			Case 2:DoRash(n)

@@ -47,7 +47,8 @@ struct NetMember {
   int ping = -1;
   int hero = 0;            // chosen character, 0 = not chosen / not supported
   int ext = 0;             // fighters above 10 this version knows: 1 = 1.9 / 1.10, 2 = with the jutsu of 1.11,
-                           // 3 = with the rising attacks of 1.11.2, 4 = with the throws and down + special of 1.11.3
+                           // 3 = with the rising attacks of 1.11.2, 4 = with the throws and down + special of 1.11.3,
+                           // 5 = with the block and dodge of 1.11.4
 };
 
 struct NetConfig {

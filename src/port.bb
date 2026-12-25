@@ -228,6 +228,22 @@ If curGuy(n) <> 51 Then enemyDownReach(n)
 zNoAirSpecial(n)=0 : zBlowDist(n,5)=40	;up + special is a real jump now: the CPU may use it to get back on the stage
 End Function
 
+;block picture of the enemies that have no zblock1.bmp (n = character, called by loadPics)
+Function portGuardPic(n)
+z1=0 : z2=1
+Select n
+	Case 30:z1=3		;pig ducks behind his arms
+	Case 31:z1=6:z2=3	;alien curls up
+	Case 32:z1=6:z2=4	;foot clan, arm in front of the face
+	Case 35:z1=1:z2=0	;red horns holds the shield in front
+	Case 39:z1=6:z2=2	;thief, arm up
+	Case 40:z1=6:z2=4	;turtle in the shell
+	Case 38			;bowser turns the spikes of his shell to the rival
+		zpic(n,13,1)=zpic_(n,1,0) : zpic_(n,13,1)=zpic(n,1,0)
+End Select
+If z1 > 0 Then zpic(n,13,1)=zpic(n,z1,z2) : zpic_(n,13,1)=zpic_(n,z1,z2)
+End Function
+
 Function portGuyName$(g)
 Select g
 	Case 11: Return "bayu"

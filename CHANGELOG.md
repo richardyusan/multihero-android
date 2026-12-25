@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.11.4 – 2026-12-25
+- **BLOCK works for every enemy fighter.** Seven of them could not block at all: the 0.96 source has no block for them, so
+  the button started an attack (thief shot, red horns threw fire, turtle spun, alien, foot clan and bowser attacked) or did
+  nothing (pig). They now hold their guard as long as the button is down, stop blows, shots and thrown things like the
+  normal characters, and the guard breaks after the same damage. New `enemyGuard` in `src/jutsu.bb`; the picture comes from
+  their own sprites (`portGuardPic` in `src/port.bb`).
+- **BLOCK + left / right is a dodge for every enemy fighter**, with the time, distance and protection of the normal
+  characters (`enemyDodge`). Before, it dropped the guard and attacked; only thug and gray ninja had a dodge.
+- Fixed: the **JUTSU** button did not work for alien, foot clan and bowser (the attack that BLOCK started came first).
+- CPU opponents in VS block and dodge with them too. The enemies you meet in Adventure are unchanged.
+- Online: enemy fighters and bayu need 1.11.4 on every phone of the room.
+- versionCode 16, versionName 0.96-android1.11.4.
 - Server picker: choosing the server that is already shown now keeps it (it no longer switches to the
   lowest ping by itself afterwards).
 - Fixed: "needs 1.11.3" in the fighter picker of the online room ran over the tiles next to it.

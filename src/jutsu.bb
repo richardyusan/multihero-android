@@ -2,8 +2,9 @@
 ; jutsu.bb - super moves ("jutsu", move 14) of the enemy fighters (Android port)
 ;
 ; JUTSU button = BLOCK + SPECIAL with a full super bar. mh.bb calls enemyJutsu() for move 14 of the
-; twelve playable enemies. For the fighters in slots 1-4 their up + special (enemyRise), down + special
-; (enemyDown) and throw (enemyThrow) are here too; the rest is still in moves2.bb. Effects: tools/mkfx.py.
+; twelve playable enemies. For the fighters in slots 1-4 their block (enemyGuard), dodge (enemyDodge),
+; up + special (enemyRise), down + special (enemyDown) and throw (enemyThrow) are here too; the rest is
+; still in moves2.bb. Effects: tools/mkfx.py.
 ;
 ;   pig         boulder roll      rolls to and fro, ends with a belly flop
 ;   alien       acid rain         spits acid into the air, then leaps with the claws
@@ -763,6 +764,66 @@ If s => c And s < d Then
 EndIf
 If s => d Then zani(n)=6:zf(n)=3
 If s => e Then juEnd(n)
+End Function
+
+;----------- block and dodge -------------------------------------------------------------------------
+; The 0.96 enemies had no block: the button started an attack (thief shot, turtle span, red horns threw
+; fire ...) or nothing at all. These are the block and the dodge roll of the normal characters. The
+; picture (13,1) of those who have none in gfx/ is chosen in loadPics (mh2.bb).
+Function enemyGuard(n)
+zFace(n)=zBlowDir(n)
+zBlowEffect(n)=0 : zBlowStill(n)=0
+zBlowSeq(n)=zBlowSeq(n)+1
+zNoMove(n)=1:zNoJump(n)=1
+zBlock(n)=1:zani(n)=13:zf(n)=1
+If blockKey(n)=0 And zBlocked(n)=0 Then zBlowSeq(n)=0:zBlow(n)=0
+End Function
+
+;block + left / right: same time, distance and protection as the roll of the normal characters
+Function enemyDodge(n)
+zFace(n)=zBlowDir(n)
+zBlowEffect(n)=0 : zBlowStill(n)=0
+zBlowSeq(n)=zBlowSeq(n)+1
+s=zBlowSeq(n) : g=curGuy(n)
+a=7:b=15:c=20:d=25:e=30:f=37
+zheight(n)=zduckHeight(n)
+zNoMove(n)=1:zNoJump(n)=1
+If s = a Then
+	juSnd(shotwallsnd)
+	If zongnd(n)=1 Then makechunk(n,zx(n)-juSide(n)*8,zy(n)+1,2,62)
+EndIf
+If s =< a Then dgPic(n,g,0)
+If s > a And s =< b Then dgPic(n,g,1):moveX(n,zBlowDir(n),2)
+If s > b And s =< c Then dgPic(n,g,2):moveX(n,zBlowDir(n),3)
+If s > c And s =< d Then dgPic(n,g,3):moveX(n,zBlowDir(n),3)
+If s > d And s =< e Then dgPic(n,g,4):moveX(n,zBlowDir(n),2)
+If s > e Then dgPic(n,g,0):moveX(n,zBlowDir(n),1)
+If s > a And s =< e Then zShield(n)=1
+If s > f Then zBlowSeq(n)=0:zBlow(n)=0:zShield(n)=0
+End Function
+
+;k = 0 start and end, 1-4 on the way
+Function dgPic(n,g,k)
+z1=3 : z2=1
+If k > 0 Then z1=5 : z2=k
+Select g
+	Case 30		;rolls like in his jutsu
+		If k > 0 Then z1=2
+		If k = 1 Then z2=5
+		If k = 2 Then z2=6
+		If k = 3 Then z2=7
+		If k = 4 Then z2=4
+	Case 31		;curls up, then leaps
+		If k = 0 Then z1=6:z2=3
+		If k > 0 Then z1=14:z2=1
+	Case 35,38,39,42	;no ducking or rolling pictures: a quick run
+		z1=1 : z2=0
+		If k > 0 Then z2=1+((k-1) Mod 3)
+	Case 40		;spins in the shell
+		z1=6 : z2=2
+		If k > 0 Then z2=3+((k-1) Mod 3)
+End Select
+zani(n)=z1:zf(n)=z2
 End Function
 
 ;----------- up + special ---------------------------------------------------------------------------

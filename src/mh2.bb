@@ -2864,6 +2864,7 @@ If n=31 Then
 	Next
 EndIf
 
+portGuardPic(n)	;[android port]
 If zpic(n,20,1)=0 And portIsEnemy(n) Then zpic(n,20,1)=jutsuPic(n,2):zpic_(n,20,1)=jutsuPic(n,4)	;[android port]
 
 End Function

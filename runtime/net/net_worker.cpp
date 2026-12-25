@@ -924,7 +924,7 @@ class NetWorker : public NetBackend {
     const NetMember *m = me();
     bool r = m && m->ready;
     sendNow("{\"k\":\"hi\",\"n\":" + json_str(playerName) + ",\"h\":" + std::to_string(myHero) +
-            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) + ",\"x\":4}");
+            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) + ",\"x\":5}");
     nextHello_ = net_now_ms() + 3000;
   }
   void sendRoom() {
