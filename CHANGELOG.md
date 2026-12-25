@@ -3,6 +3,8 @@
 ## Unreleased
 - Server picker: choosing the server that is already shown now keeps it (it no longer switches to the
   lowest ping by itself afterwards).
+- Fixed: "needs 1.11.3" in the fighter picker of the online room ran over the tiles next to it.
+- Fixed: `build_web.sh` failed at the link step since 1.10 (the rollback code was not linked).
 - Workflow **sign release**: signs the release APK on GitHub with the key stored as repository secret.
 - README rewritten for 1.11, new screenshots with the current touch controls (phone and tablet).
 - `server/lobby_server.py` (own server): at most 500 connections, a client that does not read is disconnected instead of

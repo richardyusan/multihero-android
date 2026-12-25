@@ -925,7 +925,8 @@ For i=1 To portRosterCount()
 		Color 18,18,34 : Rect x+1,y+49,78,15,1
 		olSmallC(x+40,y+48,portGuyName$(g),255,255,255)
 	Else
-		olSmallC(x+40,y+16,"needs 1.11.3",130,130,145)
+		olSmallC(x+40,y+9,"needs",130,130,145)
+		olSmallC(x+40,y+25,"1.11.3",130,130,145)
 		olSmallC(x+40,y+48,portGuyName$(g),130,130,145)
 	EndIf
 Next

@@ -42,16 +42,17 @@ CXXFLAGS="-std=c++17 $OPT -fwrapv -w -I$HERE/runtime"
 # bb_main() that becomes one 400 KB function and the link never finishes (or the browser
 # rejects it: "local count too large"). Not inlining mh.cpp keeps the link at about a minute.
 MHFLAGS=""; [ "$ASYNC" = "jspi" ] || MHFLAGS="-fno-inline-functions"
-PIDS=""
+PIDS=""; OBJS=()
 for f in "$GEN/mh.cpp" "$HERE/runtime/bbrt.cpp" "$HERE/runtime/mh_glue.cpp" "$HERE/runtime/web_main.cpp" "$HERE"/runtime/net/*.cpp; do
   X=""; [ "$(basename "$f")" = "mh.cpp" ] && X="$MHFLAGS"
-  em++ $CXXFLAGS $X -c "$f" -o "$GEN/$(basename "${f%.cpp}").o" & PIDS="$PIDS $!"
+  O="$GEN/$(basename "${f%.cpp}").o"; OBJS+=("$O")
+  em++ $CXXFLAGS $X -c "$f" -o "$O" & PIDS="$PIDS $!"
 done
 for p in $PIDS; do wait $p || { echo "compile failed"; exit 1; }; done
 
 echo "== 4. link (${ASYNC:-asyncify})"
 if [ "$ASYNC" = "jspi" ]; then ASYNC_FLAGS="-sJSPI"; else ASYNC_FLAGS="-sASYNCIFY -sASYNCIFY_STACK_SIZE=262144"; fi
-em++ $OPT "$GEN/mh.o" "$GEN/bbrt.o" "$GEN/mh_glue.o" "$GEN/web_main.o" "$GEN"/net*.o -o "$OUT/index.html" \
+em++ $OPT "${OBJS[@]}" -o "$OUT/index.html" \
   --shell-file "$HERE/web/shell.html" $DATA_FLAGS \
   $ASYNC_FLAGS -sSTACK_SIZE=2097152 \
   -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=134217728 \
