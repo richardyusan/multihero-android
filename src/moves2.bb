@@ -75,11 +75,13 @@ Case 7	;Alien acid spit
 	
 	If zblowSeq(n)=a Then
 		If gamesound Then PlaySound blowSnd
+		originalObj=zGotObj(n)	;[android port] keep the item in the hand
 		getObj(n,8)
 		upkey(n)=0 : downKey(n)=0
 		;objThrow(nn)=0:objTaken(nn)=1
 		If zface(n)=2 Then x=zx(n)+10 Else x=zx(n)-10
 		throwObj(n,x,zy(n)-17,zface(n))
+		zGotObj(n)=originalObj
 	EndIf
 	
 	If zblowseq(n) => c Then zBlowSeq(n)=0:zBlow(n)=0
@@ -924,12 +926,14 @@ Case 10	;Joker bomb throw (above)
 	If zBlowSeq(n) => h And zBlowSeq(n) < i Then zani(n)=10:zf(n)=8
 	
 	If zblowSeq(n)=h Then
+		originalObj=zGotObj(n)	;[android port] keep the item in the hand
 		da = getObj(n,9)
 		objDamage(da)=15
 		upkey(n)=0 : downKey(n)=0
 		objXspeed(da)=1 : objYspeed(da)=-5
 		If zface(n)=2 Then x=zx(n)+15 Else x=zx(n)-15
 		throwObj(n,x,zy(n)-27,zface(n))
+		zGotObj(n)=originalObj
 	EndIf
 	
 	If zblowseq(n) => i Then zBlowSeq(n)=0:zBlow(n)=0
@@ -951,11 +955,13 @@ Default	;Joker bomb throw
 	If zblowSeq(n)=h Then
 		
 		If Rand(1,5) > 3 And gameSound Then PlaySound jokerSnd
+		originalObj=zGotObj(n)	;[android port] keep the item in the hand
 		da = getObj(n,9)
 		objDamage(da)=15
 		upkey(n)=0 : downKey(n)=0
 		If zface(n)=2 Then x=zx(n)+15 Else x=zx(n)-15
 		throwObj(n,x,zy(n)-17,zface(n))
+		zGotObj(n)=originalObj
 	EndIf
 	
 	If zBlowSeq(n) => i Then zBlowSeq(n)=0:zBlow(n)=0

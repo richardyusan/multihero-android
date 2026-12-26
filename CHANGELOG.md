@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.11.5 – 2026-12-26
+- **Every enemy fighter can pick up and use items.** ATTACK on top of an item was only one more attack for eleven of them
+  (joker threw a bomb, alien and foot clan struck, bowser spat fire), because the 0.96 source has no such move for them.
+  Now ATTACK picks it up, and with an item in the hand they do what the normal characters do: throw it, swing the club,
+  shoot the gun, bazooka and ray gun, use the medkit; THROW throws a club or gun away. Times, reach and damage are the same
+  as for the normal characters. New `enemyItem` in `src/jutsu.bb`; the pictures are their own sprites, with the item
+  placed in the hand of each of them. Bayu and gray ninja could do this already.
+- Joker's bombs and the alien's acid no longer make the item in the hand disappear.
+- Fixed for these fighters: an item that broke in the very moment it was picked up stayed in the hand as a picture.
+- The CPU still leaves items alone with the enemy fighters, as before. The enemies you meet in Adventure are unchanged.
+- Online: enemy fighters and bayu need 1.11.5 on every phone of the room.
+- Fixed: a player with an older version could still pick an enemy fighter in a room with a newer version. The other screens
+  showed a different fighter and the match went "out of sync" (also between 1.11.3 and 1.11.4). From now on these fighters
+  are locked for both sides unless the versions match.
+- versionCode 17, versionName 0.96-android1.11.5.
+
 ## 1.11.4 – 2026-12-25
 - **BLOCK works for every enemy fighter.** Seven of them could not block at all: the 0.96 source has no block for them, so
   the button started an attack (thief shot, red horns threw fire, turtle spun, alien, foot clan and bowser attacked) or did

@@ -224,7 +224,7 @@ zStone(n)=0 : zUngrabable(n)=0
 If zJumpLimit(n) < 20 Then zJumpLimit(n)=20
 If zDtopSpeed(n) < 1.8 Then zDtopSpeed(n)=1.8 : zTopSpeed(n)=1.8
 If zBlockFull(n) > 80 Then zBlockFull(n)=80 : zBlockLife(n)=80
-If curGuy(n) <> 51 Then enemyDownReach(n)
+If curGuy(n) <> 51 Then enemyDownReach(n) : itHand(n)
 zNoAirSpecial(n)=0 : zBlowDist(n,5)=40	;up + special is a real jump now: the CPU may use it to get back on the stage
 End Function
 

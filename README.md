@@ -212,7 +212,7 @@ In the room each player picks a character and the host picks the stage; after ST
 **rollback** your own buttons work at once; the game guesses what the others do and corrects itself when their buttons
 arrive ([docs/ONLINE.md](docs/ONLINE.md#real-time-online-matches-netplay)).
 
-Enemy fighters and Bayu need the same new version (1.11.4) on every phone in the room.
+Enemy fighters and Bayu need the same new version (1.11.5) on every phone in the room.
 
 ## Modding
 

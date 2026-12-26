@@ -1069,6 +1069,8 @@ For n=1 To zzamount
 				If zCurBlow(n)=5 Then jg=1001
 				If zCurBlow(n)=9 Then jg=1002
 				If zCurBlow(n)=15 And jg <> 44 Then jg=1003
+				If jg <> 11 And (zCurBlow(n)=6 Or zCurBlow(n)=11 Or zCurBlow(n)=12) Then jg=1006
+				If jg <> 11 And zCurBlow(n)=13 And zai(n)=0 Then jg=1006	;bayu picks up like gray ninja
 			EndIf
 		EndIf
 		Select jg
@@ -1078,6 +1080,7 @@ For n=1 To zzamount
 			Case 1003:enemyThrow(n)
 			Case 1004:enemyGuard(n)
 			Case 1005:enemyDodge(n)
+			Case 1006:enemyItem(n)
 		
 			Case 1:doRyu(n)
 			Case 2:DoRash(n)
@@ -2443,6 +2446,12 @@ If blockKey(n)=1 And (leftKeyhit(n)=1 Or rightkeyhit(n)=1) Then
 		zBlow(n)=1:zBlowSeq(n)=0	
 		zCurBlow(n)=8:zBlowDir(n)=zFace(n)  ;Dogde move
 	EndIf
+EndIf
+
+;[android port] an item that broke in the very moment it was picked up is not in the hand any more (fighters
+;above 10 only: the normal ones must stay the same as in older versions online)
+If zGotObj(n) > 0 And n < 5 Then
+	If obj(zGotObj(n))=0 And portIsEnemy(curGuy(n)) Then zGotObj(n)=0
 EndIf
 
 ;----pickup iten---------------------------

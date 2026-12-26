@@ -88,7 +88,7 @@ EM_JS(void, js_ws_open, (const char *url), {
       if (d.k === 'g' && Array.isArray(d.a)) {
         for (var i = 0; i < d.a.length; i++) N.q.push('G\t' + f + '\t' + clean(d.a[i]));
       }
-      else if (d.k === 'hi') N.q.push(['I', f, clean(d.n).slice(0, 16), d.h | 0, d.r ? 1 : 0, d.p | 0, d.x | 0].join('\t'));
+      else if (d.k === 'hi') N.q.push(['I', f, clean(d.n).slice(0, 16), d.h | 0, d.r ? 1 : 0, d.p | 0, d.v | 0].join('\t'));
       else if (d.k === 'room') N.q.push(['R', f, d.m | 0, d.l | 0].join('\t'));
       else if (d.k === 'go') N.q.push(['X', f, d.m | 0, d.l | 0].join('\t'));
       else if (d.k === 'fin') N.q.push(['F', f, d.h | 0].join('\t'));
@@ -924,7 +924,8 @@ class NetWorker : public NetBackend {
     const NetMember *m = me();
     bool r = m && m->ready;
     sendNow("{\"k\":\"hi\",\"n\":" + json_str(playerName) + ",\"h\":" + std::to_string(myHero) +
-            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) + ",\"x\":5}");
+            ",\"r\":" + (r ? "1" : "0") + ",\"p\":" + std::to_string(ping) +
+            ",\"x\":0,\"v\":" + std::to_string(NET_FIGHTERS) + "}");   // x: for 1.9 - 1.11.4, see net.h
     nextHello_ = net_now_ms() + 3000;
   }
   void sendRoom() {

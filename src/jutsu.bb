@@ -826,6 +826,224 @@ End Select
 zani(n)=z1:zf(n)=z2
 End Function
 
+;----------- items ----------------------------------------------------------------------------------
+; Pick up, throw, club and gun with the times, reach and damage of the normal characters. The enemies
+; had none of these moves: ATTACK on top of an item was just one more attack (joker threw a bomb).
+; For the fighters in the slots 1-4 that a person plays; the CPU still leaves items alone.
+Global itUX,itUY,itSX,itGX,itGY	;club raised, club down (x), gun: where the item is drawn, see itPos
+Function enemyItem(n)
+zFace(n)=zBlowDir(n)
+zBlowEffect(n)=0
+If zBlowStill(n)=1 Then
+	zBlowStillSeq(n)=zBlowStillSeq(n)+1
+	If zBlowStillSeq(n) > zBlowStillTime(n) Then zBlowStill(n)=0
+Else
+	zBlowSeq(n)=zBlowSeq(n)+1
+EndIf
+zchunkType(n)=20
+s=zBlowSeq(n) : g=curGuy(n) : s1=juSide(n) : o=zGotObj(n)
+itPos(g)
+
+Select zCurBlow(n)
+Case 13		;pick up
+	If zongnd(n)=1 Then zNoMove(n)=1:zNoJump(n)=1
+	itPic(n,g,1)
+	If s = 2 Then
+		For i=1 To objAmount
+			If obj(i)=1 And objTaken(i)=0 And objHurt(i)=0 And xobj(i) => zx(n)-14 And xobj(i) =< zx(n)+14 And yobj(i) => zy(n)-20 And yobj(i) =< zy(n)+3 Then
+				objOwner(i)=n
+				zGotObj(n)=i
+				objData(i,n)
+				objThrow(i)=0:objTaken(i)=1
+				juSnd(pickupSnd)
+				makeChunk(n,zx(n),zy(n)-8,2,15)
+				If objEat(i) > 0 Then objConsume(i,n)
+				Exit
+			EndIf
+		Next
+	EndIf
+	If s => 8 Then zBlowSeq(n)=0:zBlow(n)=0:zBlowStill(n)=0
+
+Case 6		;throw
+	If zongnd(n)=1 Then zNoMove(n)=1:zNoJump(n)=1
+	itPic(n,g,2)
+	If s => 3 Then itPic(n,g,3)
+	If s = 3 And o > 0 Then
+		throwObj(n,zx(n),zy(n)-20,zFace(n))
+		juSnd(throwsnd)
+	EndIf
+	If s => 8 Then zBlowSeq(n)=0:zBlow(n)=0:zBlowStill(n)=0
+
+Case 11		;club
+	a=12:b=22:c=29:d=50:e=55
+	zNoMove(n)=1:zNoJump(n)=1
+	extraDraw(n)=1:drawObjOnZ(n)=0:eAni(n)=1
+	If s = a And zBlowStill(n)=0 Then juSnd(voosnd)
+	If s < b Or s > d Then
+		itPic(n,g,2)
+		ef(n)=2:xED(n)=itUX:yED(n)=itUY
+	Else
+		itPic(n,g,4)
+		ef(n)=4:xED(n)=itSX-1:yED(n)=6
+	EndIf
+	If s => b And s =< c Then
+		ef(n)=3:xED(n)=itSX:yED(n)=7
+		x=itSX-57	;the lines go with the picture of the club
+		zblowPamount(n)=6
+		itLine(n,1,40+x,4,32)
+		itLine(n,2,x,26,88)
+		itLine(n,3,x,16,88)
+		itLine(n,4,x,36,85)
+		itLine(n,5,x,46,75)
+		itLine(n,6,x-5,56,67)
+		zHitMode(n)=0:zBlowHold(n)=10
+		zBlowDamage(n)=25:zBlowEffect(n)=1:zBlowImpact(n)=99:zBlowStillTime(n)=13:zBlowBlockTime(n)=35
+		zChunkType(n)=5
+		zBlowSound(n)=smashsnd
+	EndIf
+	If s > e Then zBlowSeq(n)=0:zBlow(n)=0:zBlowStill(n)=0
+
+Case 12		;gun
+	zNoMove(n)=1:zNoJump(n)=1
+	itPic(n,g,5)
+	extraDraw(n)=1:drawObjOnZ(n)=0:eAni(n)=zCurWeapon(n)
+	ef(n)=1:xED(n)=itGX:yED(n)=itGY
+	If s > 8 And s =< 22 Then ef(n)=2
+	If s = 1 Then
+		If shotsfired(o) < objAmmo(o) Then
+			shotsfired(o)=shotsfired(o)+1
+			juSnd(shotFireSound(n))
+			y=zy(n)-itGY-4
+			makeshot(n,zShootThis(n),zx(n)+s1*(itGX+5),y,zFace(n))
+			makechunk(n,zx(n)+s1*(itGX+9),y,2,50)
+		Else
+			juSnd(shotwallsnd)
+		EndIf
+	EndIf
+	If s =< 8 Then
+		dir=2 : If zBlowDir(n)=2 Then dir=4
+		zDuck(n)=0 : moveX(n,dir,zPushedForce(n))
+	EndIf
+	If s > 28 Then zBlowSeq(n)=0:zBlow(n)=0:zBlowStill(n)=0
+End Select
+End Function
+
+Function itLine(n,k,x,y,w)
+xblow(n,k)=x:yblow(n,k)=y:wblow(n,k)=w:hblow(n,k)=1
+End Function
+
+;k = 1 pick up, 2 arm back / club raised, 3 let go, 4 club down, 5 gun
+Function itPic(n,g,k)
+z1=1 : z2=0
+Select g
+	Case 30		;pig
+		If k=1 Then z1=3:z2=1
+		If k=2 Then z1=1:z2=2
+		If k=3 Then z1=6:z2=1
+		If k=4 Then z1=6:z2=1
+		If k=5 Then z1=1:z2=1
+	Case 31		;alien
+		If k=1 Then z1=6:z2=3
+		If k=2 Then z1=6:z2=3
+		If k=3 Then z1=6:z2=1
+		If k=4 Then z1=1:z2=2
+		If k=5 Then z1=1:z2=0
+	Case 32		;foot clan
+		If k=1 Then z1=8:z2=1
+		If k=2 Then z1=6:z2=1
+		If k=3 Then z1=6:z2=2
+		If k=4 Then z1=6:z2=3
+		If k=5 Then z1=6:z2=1
+	Case 33		;shredder
+		If k=1 Then z1=3:z2=1
+		If k=2 Then z1=15:z2=1
+		If k=3 Then z1=15:z2=2
+		If k=4 Then z1=15:z2=2
+		If k=5 Then z1=6:z2=2
+	Case 34		;thug
+		If k=1 Then z1=3:z2=1
+		If k=2 Then z1=6:z2=1
+		If k=3 Then z1=6:z2=3
+		If k=4 Then z1=3:z2=1
+		If k=5 Then z1=6:z2=2
+	Case 35		;red horns
+		If k=1 Then z1=1:z2=0
+		If k=2 Then z1=1:z2=0
+		If k=3 Then z1=6:z2=1
+		If k=4 Then z1=6:z2=1
+		If k=5 Then z1=6:z2=1
+	Case 38		;bowser
+		If k=1 Then z1=1:z2=0
+		If k=2 Then z1=1:z2=1
+		If k=3 Then z1=10:z2=1
+		If k=4 Then z1=10:z2=1
+		If k=5 Then z1=1:z2=0
+	Case 39		;thief
+		If k=1 Then z1=1:z2=1
+		If k=2 Then z1=6:z2=2
+		If k=3 Then z1=6:z2=3
+		If k=4 Then z1=1:z2=1
+		If k=5 Then z1=1:z2=0
+	Case 40		;turtle
+		If k=1 Then z1=6:z2=1
+		If k=2 Then z1=1:z2=1
+		If k=3 Then z1=6:z2=1
+		If k=4 Then z1=1:z2=2
+		If k=5 Then z1=1:z2=0
+	Case 42		;joker
+		If k=1 Then z1=6:z2=6
+		If k=2 Then z1=10:z2=8
+		If k=3 Then z1=6:z2=4
+		If k=4 Then z1=6:z2=5
+		If k=5 Then z1=6:z2=4
+	Case 44		;venom
+		If k=1 Then z1=3:z2=1
+		If k=2 Then z1=15:z2=3
+		If k=3 Then z1=15:z2=4
+		If k=4 Then z1=15:z2=4
+		If k=5 Then z1=6:z2=1
+End Select
+zani(n)=z1:zf(n)=z2
+End Function
+
+Function itPos(g)
+itUX=0:itUY=20:itSX=50:itGX=20:itGY=20
+Select g
+	Case 30:itUX=-8:itUY=18:itSX=42:itGX=16:itGY=17
+	Case 31:itUX=-2:itUY=20:itSX=46:itGX=24:itGY=14
+	Case 32:itUX=-12:itUY=20:itSX=50:itGX=25:itGY=26
+	Case 33:itUX=10:itUY=40:itSX=50:itGX=28:itGY=22
+	Case 34:itUX=-14:itUY=24:itSX=42:itGX=20:itGY=22
+	Case 35:itUX=-12:itUY=24:itSX=40:itGX=22:itGY=26
+	Case 38:itUX=16:itUY=24:itSX=62:itGX=34:itGY=17
+	Case 39:itUX=8:itUY=42:itSX=42:itGX=22:itGY=27
+	Case 40:itUX=0:itUY=10:itSX=46:itGX=18:itGY=9
+	Case 42:itUX=8:itUY=28:itSX=46:itGX=34:itGY=27
+	Case 44:itUX=-24:itUY=44:itSX=70:itGX=30:itGY=28
+End Select
+End Function
+
+;where an item is carried while standing and walking
+Function itHand(n)
+x=8 : y=20
+Select curGuy(n)
+	Case 30:x=10:y=17	;pig
+	Case 31:x=14:y=13	;alien
+	Case 32:x=11:y=20	;foot clan
+	Case 33:x=10:y=25	;shredder
+	Case 34:x=8:y=18	;thug
+	Case 35:x=20:y=20	;red horns
+	Case 38:x=28:y=17	;bowser
+	Case 39:x=12:y=27	;thief
+	Case 40:x=13:y=9	;turtle
+	Case 42:x=8:y=19	;joker
+	Case 44:x=26:y=18	;venom
+End Select
+For i=0 To 3
+	zxHand(n,i)=x:zyHand(n,i)=y
+Next
+End Function
+
 ;----------- up + special ---------------------------------------------------------------------------
 ; The rising attack every normal fighter has: up through thin platforms, a little forward, once per
 ; jump (the move only ends on the floor), about 80 pixels high. For the fighters in the slots 1-4; the

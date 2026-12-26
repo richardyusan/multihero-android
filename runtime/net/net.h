@@ -37,6 +37,12 @@ struct NetRoom {
   bool open = true;        // joinable (not full, not playing)
 };
 
+// The fighters above 10 (bayu and the enemies) can only be picked when everybody in the room has the same number
+// here: raise it with every change of their moves. 6 = 1.11.5 (items). The versions up to 1.11.4 sent "x" (1-5) and
+// were content with an equal or HIGHER number, so an older player could pick a fighter that the newer ones refused:
+// different fighters on the two screens. "x" is 0 now, which locks these fighters in the old versions too.
+const int NET_FIGHTERS = 6;
+
 struct NetMember {
   std::string id;          // backend specific user id
   std::string name;
@@ -46,9 +52,7 @@ struct NetMember {
   bool bot = false;        // simulated player (demo backend): played by the CPU in a match
   int ping = -1;
   int hero = 0;            // chosen character, 0 = not chosen / not supported
-  int ext = 0;             // fighters above 10 this version knows: 1 = 1.9 / 1.10, 2 = with the jutsu of 1.11,
-                           // 3 = with the rising attacks of 1.11.2, 4 = with the throws and down + special of 1.11.3,
-                           // 5 = with the block and dodge of 1.11.4
+  int ext = 0;             // NET_FIGHTERS of this player's version ("v" of the hello message), 0 = 1.11.4 or older
 };
 
 struct NetConfig {

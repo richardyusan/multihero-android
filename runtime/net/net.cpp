@@ -273,7 +273,7 @@ void bb_netsethero(int hero) { if (net()) net()->setHero(hero); }
 int bb_netallextended() {
   auto n = net();
   if (!n || !n->supportsHeroes() || n->members.empty()) return 0;
-  for (auto &m : n->members) if (!m.me && !m.bot && m.ext < 5) return 0;
+  for (auto &m : n->members) if (!m.me && !m.bot && m.ext != NET_FIGHTERS) return 0;
   return n->supportsExtended() ? 1 : 0;
 }
 int bb_netmyhero() { return net() ? net()->myHero : 0; }

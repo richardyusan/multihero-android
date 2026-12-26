@@ -224,7 +224,7 @@ void main_event(const mhws::Event &e) {
       for (auto &it : d["a"].a) g_q.push_back("G\t" + f + "\t" + clean(it.str()));
     } else if (k == "hi") {
       g_q.push_back(join({"I", f, cut16(clean(d["n"].str())), std::to_string(d["h"].num()), d["r"].truthy() ? "1" : "0",
-                          std::to_string(d["p"].num()), std::to_string(d["x"].num())}));
+                          std::to_string(d["p"].num()), std::to_string(d["v"].num())}));
     } else if (k == "room") g_q.push_back(join({"R", f, std::to_string(d["m"].num()), std::to_string(d["l"].num())}));
     else if (k == "go") g_q.push_back(join({"X", f, std::to_string(d["m"].num()), std::to_string(d["l"].num())}));
     else if (k == "fin") g_q.push_back(join({"F", f, std::to_string(d["h"].num())}));
